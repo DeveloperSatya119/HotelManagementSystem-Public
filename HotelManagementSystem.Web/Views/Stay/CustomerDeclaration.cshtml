@@ -1,0 +1,270 @@
+@model HotelManagementSystem.Domain.Entities.CheckIn
+
+@{
+    Layout = null;
+    var booking = Model.Booking!;
+    var customer = booking.Customer!;
+    var operationDate = Model.CheckedInAt.ToLocalTime();
+    var customerId = string.IsNullOrWhiteSpace(customer.CustomerUniqueId) ? "-" : customer.CustomerUniqueId;
+    var idProof = string.Join(" ", new[] { customer.IdProofType, customer.IdProofNumber }.Where(value => !string.IsNullOrWhiteSpace(value)));
+    var stayDuration = Math.Max(1, booking.CheckOutDate.DayNumber - booking.CheckInDate.DayNumber);
+
+    string Display(string? value) => string.IsNullOrWhiteSpace(value) ? "-" : value;
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Customer Declaration - @customer.FullName</title>
+    <style>
+        @@page {
+            margin: 7mm;
+            size: A4;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            min-height: 100%;
+        }
+
+        body {
+            color: #111827;
+            font-family: Arial, sans-serif;
+            font-size: 9.6px;
+            line-height: 1.16;
+            margin: 0;
+            padding: 10px;
+        }
+
+        .declaration-page {
+            margin: 0 auto;
+            max-width: 196mm;
+            width: 100%;
+        }
+
+        h1 {
+            font-size: 16px;
+            margin: 0 0 5px;
+            text-align: center;
+            text-transform: uppercase;
+        }
+
+        .section-title {
+            background: #f3f4f6;
+            border: 1px solid #9ca3af;
+            border-bottom: 0;
+            font-size: 10.5px;
+            font-weight: 700;
+            margin-top: 6px;
+            padding: 3px 5px;
+            text-transform: uppercase;
+        }
+
+        table {
+            border-collapse: collapse;
+            width: 100%;
+        }
+
+        .details-table {
+            border: 1px solid #9ca3af;
+            table-layout: fixed;
+        }
+
+        .details-table th,
+        .details-table td {
+            border: 1px solid #d1d5db;
+            padding: 3px 4px;
+            vertical-align: top;
+            word-break: break-word;
+        }
+
+        .details-table th {
+            background: #f9fafb;
+            font-weight: 700;
+            width: 13%;
+        }
+
+        .details-table td {
+            width: 20%;
+        }
+
+        .declaration-copy {
+            border: 1px solid #9ca3af;
+            padding: 5px 7px;
+        }
+
+        p {
+            margin: 3px 0;
+        }
+
+        ul {
+            margin: 3px 0 3px 16px;
+            padding: 0;
+        }
+
+        li {
+            margin-bottom: 1px;
+        }
+
+        .signature-table {
+            border: 1px solid #9ca3af;
+            table-layout: fixed;
+        }
+
+        .signature-table th,
+        .signature-table td {
+            border: 1px solid #d1d5db;
+            padding: 4px 5px;
+            vertical-align: top;
+        }
+
+        .signature-line {
+            min-height: 32px;
+        }
+
+        .signature-image {
+            display: block;
+            max-height: 35px;
+            max-width: 150px;
+            object-fit: contain;
+        }
+
+        .print-actions {
+            display: flex;
+            gap: 8px;
+            justify-content: flex-end;
+            margin-bottom: 6px;
+        }
+
+        .print-actions button,
+        .print-actions a {
+            background: #0d6efd;
+            border: 0;
+            border-radius: 4px;
+            color: #fff;
+            font-size: 12px;
+            padding: 6px 10px;
+            text-decoration: none;
+        }
+
+        .print-actions a {
+            background: #dc3545;
+        }
+
+        @@media print {
+            body {
+                padding: 0;
+            }
+
+            .print-actions {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+<main class="declaration-page">
+    <div class="print-actions">
+        <button type="button" onclick="window.print()">Print</button>
+        <a href="javascript:void(0)" onclick="window.close()">Close</a>
+    </div>
+
+    <h1>Customer Declaration</h1>
+
+    <div class="section-title">Customer and Stay Details</div>
+    <table class="details-table">
+        <tbody>
+        <tr>
+            <th>Customer ID</th><td>@customerId</td>
+            <th>Name</th><td>@customer.FullName</td>
+            <th>Phone</th><td>@Display(customer.PhoneNumber)</td>
+        </tr>
+        <tr>
+            <th>Email</th><td>@Display(customer.Email)</td>
+            <th>Alt Phone</th><td>@Display(customer.AlternatePhoneNumber)</td>
+            <th>Gender</th><td>@Display(customer.Gender)</td>
+        </tr>
+        <tr>
+            <th>DOB</th><td>@(customer.DateOfBirth?.ToString("dd-MMM-yyyy") ?? "-")</td>
+            <th>Age</th><td>@(customer.Age?.ToString() ?? "-")</td>
+            <th>Nationality</th><td>@Display(customer.Nationality)</td>
+        </tr>
+        <tr>
+            <th>ID Proof</th><td>@(string.IsNullOrWhiteSpace(idProof) ? "-" : idProof)</td>
+            <th>Guest Type</th><td>@Display(customer.GuestType)</td>
+            <th>Customer GST</th><td>@Display(customer.CustomerGst)</td>
+        </tr>
+        <tr>
+            <th>Company</th><td>@Display(customer.CompanyName)</td>
+            <th>Emergency Name</th><td>@Display(customer.EmergencyContactName)</td>
+            <th>Emergency No</th><td>@Display(customer.EmergencyContactNumber)</td>
+        </tr>
+        <tr>
+            <th>Room</th><td>@Display(booking.Room?.RoomNumber)</td>
+            <th>Check-In</th><td>@booking.CheckInDate.ToString("dd-MMM-yyyy")</td>
+            <th>Check-Out</th><td>@booking.CheckOutDate.ToString("dd-MMM-yyyy")</td>
+        </tr>
+        <tr>
+            <th>Stay Days</th><td>@stayDuration</td>
+            <th>Advance</th><td>@booking.AdvanceAmount.ToString("F2")</td>
+            <th>Operation Date</th><td>@operationDate.ToString("dd-MMM-yyyy HH:mm")</td>
+        </tr>
+        <tr>
+            <th>Address</th><td colspan="5">@Display(customer.Address)</td>
+        </tr>
+        <tr>
+            <th>Preferences</th><td colspan="2">@Display(customer.Preferences)</td>
+            <th>Notes</th><td colspan="2">@Display(customer.Notes)</td>
+        </tr>
+        </tbody>
+    </table>
+
+    <div class="section-title">Declaration</div>
+    <div class="declaration-copy">
+        <p>I hereby declare that the information provided by me during check-in is true and correct to the best of my knowledge. I agree to abide by the rules and regulations of the hotel during my stay.</p>
+        <p>I understand that:</p>
+        <ul>
+            <li>Valid government-issued photo identification is mandatory for check-in.</li>
+            <li>The hotel reserves the right to refuse accommodation in case of incorrect or misleading information.</li>
+            <li>Any damage caused to hotel property by me or my guests will be my responsibility.</li>
+            <li>Possession or use of illegal substances, prohibited activities, or misconduct within hotel premises is strictly prohibited.</li>
+            <li>The hotel shall not be responsible for loss of personal belongings unless deposited with the management as per hotel policy.</li>
+        </ul>
+        <p>I confirm that I am staying at the hotel for lawful purposes only.</p>
+    </div>
+
+    <div class="section-title">Confirmation</div>
+    <table class="signature-table">
+        <tbody>
+        <tr>
+            <th>Guest Name</th>
+            <th>Signature</th>
+            <th>Date</th>
+        </tr>
+        <tr>
+            <td class="signature-line">@customer.FullName</td>
+            <td class="signature-line">
+                @if (!string.IsNullOrWhiteSpace(customer.SignaturePath))
+                {
+                    <img src="@customer.SignaturePath" class="signature-image" alt="Guest signature"/>
+                }
+            </td>
+            <td class="signature-line">@operationDate.ToString("dd-MMM-yyyy")</td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+
+<script>
+    window.addEventListener('load', () => {
+        window.setTimeout(() => window.print(), 300);
+    });
+</script>
+</body>
+</html>

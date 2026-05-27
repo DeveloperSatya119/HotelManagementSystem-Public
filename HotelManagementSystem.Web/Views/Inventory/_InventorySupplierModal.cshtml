@@ -1,0 +1,31 @@
+@using HotelManagementSystem.Domain.Entities
+@model InventorySupplier
+
+@{
+    var modalId = (string)ViewData["ModalId"]!;
+    var title = (string)ViewData["Title"]!;
+    var action = (string)ViewData["Action"]!;
+    var canUpdateInventory = (bool?)ViewBag.CanUpdateInventory ?? true;
+}
+
+<div class="modal fade" id="@modalId" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <form asp-action="@action" method="post">
+                <input type="hidden" name="Id" value="@Model.Id"/>
+                <div class="modal-header bg-primary text-white"><h2 class="modal-title fs-5">@title</h2><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-md-6"><label class="form-label">Supplier Name</label><input name="Name" value="@Model.Name" class="form-control" required/></div>
+                        <div class="col-md-6"><label class="form-label">Category</label><input name="Category" value="@Model.Category" class="form-control" required/></div>
+                        <div class="col-md-6"><label class="form-label">Contact Number</label><input name="ContactNumber" value="@Model.ContactNumber" class="form-control"/></div>
+                        <div class="col-md-6"><label class="form-label">Payment Terms</label><input name="PaymentTerms" value="@Model.PaymentTerms" class="form-control"/></div>
+                        <div class="col-md-6"><div class="form-check"><input name="IsPreferred" value="true" class="form-check-input" type="checkbox" checked="@Model.IsPreferred"/><label class="form-check-label">Preferred Supplier</label></div><input type="hidden" name="IsPreferred" value="false"/></div>
+                        <div class="col-md-6"><div class="form-check"><input name="IsActive" value="true" class="form-check-input" type="checkbox" checked="@Model.IsActive"/><label class="form-check-label">Active</label></div><input type="hidden" name="IsActive" value="false"/></div>
+                    </div>
+                </div>
+                <div class="modal-footer"><button class="btn btn-warning" type="button" data-bs-dismiss="modal">Cancel</button>@if (canUpdateInventory) { <button class="btn btn-success" type="submit">Save</button> }</div>
+            </form>
+        </div>
+    </div>
+</div>

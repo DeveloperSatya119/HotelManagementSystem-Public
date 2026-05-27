@@ -1,0 +1,19 @@
+@{
+    ViewData["Title"] = "Occupancy Report";
+}
+
+<div class="page-heading">
+    <div>
+        <h1>Occupancy Report</h1>
+        <p>Current room status summary</p>
+    </div>
+    <button class="btn btn-warning" onclick="window.print()">Print</button>
+</div>
+
+<div class="row g-3">
+    <div class="col-md-4"><div class="metric-card"><span>Total</span><strong>@ViewBag.TotalRooms</strong></div></div>
+    <div class="col-md-4"><div class="metric-card"><span>Occupied</span><strong>@ViewBag.OccupiedRooms</strong></div></div>
+    <div class="col-md-4"><div class="metric-card"><span>Available</span><strong>@ViewBag.AvailableRooms</strong></div></div>
+    <div class="col-md-4"><div class="metric-card"><span>Cleaning</span><strong>@ViewBag.CleaningRooms</strong></div></div>
+    <div class="col-md-4"><div class="metric-card"><span>Maintenance</span><strong>@ViewBag.MaintenanceRooms</strong></div></div>
+</div>

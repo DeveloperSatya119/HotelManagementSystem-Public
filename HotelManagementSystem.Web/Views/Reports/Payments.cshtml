@@ -1,0 +1,30 @@
+@model IReadOnlyList<HotelManagementSystem.Domain.Entities.Payment>
+
+@{
+    ViewData["Title"] = "Payment Report";
+}
+
+<div class="page-heading">
+    <div>
+        <h1>Payment Report</h1>
+        <p>All recorded payments</p>
+    </div>
+    <button class="btn btn-warning" onclick="window.print()">Print</button>
+</div>
+
+<section class="content-panel">
+    <table class="table">
+        <thead><tr><th>Customer</th><th>Amount</th><th>Mode</th><th>Date</th></tr></thead>
+        <tbody>
+        @foreach (var payment in Model)
+        {
+            <tr>
+                <td>@payment.Booking?.Customer?.FullName</td>
+                <td>@payment.Amount.ToString("C")</td>
+                <td>@payment.PaymentMode</td>
+                <td>@payment.PaidAt.ToString("dd-MMM-yyyy")</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</section>

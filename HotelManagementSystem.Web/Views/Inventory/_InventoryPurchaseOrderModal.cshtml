@@ -1,0 +1,32 @@
+@using HotelManagementSystem.Domain.Entities
+@model InventoryPurchaseOrder
+
+@{
+    var modalId = (string)ViewData["ModalId"]!;
+    var title = (string)ViewData["Title"]!;
+    var action = (string)ViewData["Action"]!;
+    var suppliers = (IReadOnlyList<InventorySupplier>)ViewData["Suppliers"]!;
+    var canUpdateInventory = (bool?)ViewBag.CanUpdateInventory ?? true;
+}
+
+<div class="modal fade" id="@modalId" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <form asp-action="@action" method="post">
+                <input type="hidden" name="Id" value="@Model.Id"/>
+                <div class="modal-header bg-primary text-white"><h2 class="modal-title fs-5">@title</h2><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-md-6"><label class="form-label">PO Number</label><input name="PurchaseOrderNumber" value="@(string.IsNullOrWhiteSpace(Model.PurchaseOrderNumber) ? $"PO-{DateTime.Now:yyyyMMddHHmm}" : Model.PurchaseOrderNumber)" class="form-control" required/></div>
+                        <div class="col-md-6"><label class="form-label">Supplier</label><select name="InventorySupplierId" class="form-select">@foreach (var supplier in suppliers) { <option value="@supplier.Id" selected="@(supplier.Id == Model.InventorySupplierId)">@supplier.Name</option> }</select></div>
+                        <div class="col-md-4"><label class="form-label">Items Count</label><input name="ItemsCount" value="@Model.ItemsCount" type="number" class="form-control"/></div>
+                        <div class="col-md-4"><label class="form-label">Amount</label><input name="Amount" value="@Model.Amount" type="number" step="0.01" class="form-control"/></div>
+                        <div class="col-md-4"><label class="form-label">Expected Date</label><input name="ExpectedDate" value="@Model.ExpectedDate.ToLocalTime().ToString("yyyy-MM-dd")" type="date" class="form-control"/></div>
+                        <div class="col-md-12"><label class="form-label">Status</label><select name="Status" class="form-select"><option selected="@(Model.Status == "Open")">Open</option><option selected="@(Model.Status == "Pending Approval")">Pending Approval</option><option selected="@(Model.Status == "Closed")">Closed</option><option selected="@(Model.Status == "Overdue")">Overdue</option></select></div>
+                    </div>
+                </div>
+                <div class="modal-footer"><button class="btn btn-warning" type="button" data-bs-dismiss="modal">Cancel</button>@if (canUpdateInventory) { <button class="btn btn-success" type="submit">Save</button> }</div>
+            </form>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,33 @@
+@model IReadOnlyList<HotelManagementSystem.Domain.Entities.Booking>
+
+@{
+    ViewData["Title"] = "Check-Out";
+}
+
+<div class="page-heading">
+    <div>
+        <h1>Check-Out</h1>
+        <p>Generate invoice and release occupied rooms</p>
+    </div>
+</div>
+
+<section class="content-panel">
+    <table class="table align-middle">
+        <thead><tr><th>Customer</th><th>Room</th><th>Dates</th><th class="table-actions">Actions</th></tr></thead>
+        <tbody>
+        @foreach (var booking in Model)
+        {
+            <tr>
+                <td>@booking.Customer?.FullName</td>
+                <td>@booking.Room?.RoomNumber</td>
+                <td>@booking.CheckInDate to @booking.CheckOutDate</td>
+                <td class="table-actions">
+                    <form asp-action="CheckOut" asp-route-id="@booking.Id" method="post">
+                        <button class="btn btn-sm btn-primary" type="submit">Generate Invoice</button>
+                    </form>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</section>

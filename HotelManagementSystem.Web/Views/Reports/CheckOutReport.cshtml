@@ -1,0 +1,46 @@
+@model IReadOnlyList<HotelManagementSystem.Domain.Entities.Invoice>
+
+@{
+    ViewData["Title"] = "CheckOut Report";
+}
+
+@* <div class="page-heading"> *@
+@*     <div><h1>CheckOut Report</h1></div> *@
+@* </div> *@
+
+<section class="content-panel">
+    <form method="get" class="row g-2 mb-3">
+        <div class="col-md-2"><input type="date" name="fromDate" class="form-control" value="@ViewBag.FromDate" /></div>
+        <div class="col-md-2"><input type="date" name="toDate" class="form-control" value="@ViewBag.ToDate" /></div>
+        <div class="col-md-3"><input name="q" class="form-control" placeholder="Search customer or room" value="@ViewBag.Query" /></div>
+        <div class="col-md-1"><button class="btn btn-primary w-100" type="submit">Go</button></div>
+        <div class="col-md-1">
+            <a class="btn btn-success w-100"
+               asp-action="CheckOutReport"
+               asp-route-fromDate="@ViewBag.FromDate"
+               asp-route-toDate="@ViewBag.ToDate"
+               asp-route-q="@ViewBag.Query"
+               asp-route-export="true">Export Excel</a>
+        </div>
+    </form>
+
+    <table class="table align-middle">
+        <thead><tr><th>Checked-Out At</th><th>Customer</th><th>Room</th><th>Final Amount</th><th>Payment Mode</th></tr></thead>
+        <tbody>
+        @if (Model.Count == 0)
+        {
+            <tr><td colspan="5" class="text-center text-muted">No check-out records found.</td></tr>
+        }
+        @foreach (var item in Model)
+        {
+            <tr>
+                <td>@item.IssuedAt.ToString("dd-MMM-yyyy HH:mm")</td>
+                <td>@item.Booking?.Customer?.FullName</td>
+                <td>@item.Booking?.Room?.RoomNumber</td>
+                <td>@item.TotalAmount.ToString("F2")</td>
+                <td>@item.PaymentMode</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</section>

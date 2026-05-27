@@ -1,0 +1,645 @@
+@model IReadOnlyList<HotelManagementSystem.Domain.Entities.Invoice>
+
+@{
+    ViewData["Title"] = "Check-Out";
+    var paidBookingIds = (IReadOnlyList<int>)ViewBag.PaidBookingIds;
+    var paymentModes = ViewBag.PaymentModes as IDictionary<int, string> ?? new Dictionary<int, string>();
+    var isAdmin = (bool?)ViewBag.IsAdmin ?? false;
+    var gstSettings = ViewBag.GstSettings as IReadOnlyList<HotelManagementSystem.Domain.Entities.GstTaxSetting> ?? [];
+    HotelManagementSystem.Domain.Entities.GstTaxSetting? FindTax(string name) =>
+        gstSettings.FirstOrDefault(item => string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase));
+    string TaxLabel(HotelManagementSystem.Domain.Entities.GstTaxSetting? tax) =>
+        tax is null ? "0%" : (tax.ValueType == "INR" ? $"₹ {tax.Value:N2}" : $"{tax.Value:N2}%");
+    var restaurantTax = FindTax("Restaurant Amount");
+    var amenitiesTax = FindTax("Amenities Amount");
+}
+
+<div class="page-heading">
+    <div>
+        @* <h1>Check-Out & Billing</h1> *@
+        @* <p>Checkout checked-in guests and manage invoices in one screen</p> *@
+    </div>
+</div>
+
+<section class="content-panel mb-3">
+    @* <h2>Pending Check-Out & Billing</h2> *@
+    <table class="table align-middle">
+        <thead><tr><th>Invoice No</th><th>Customer Name</th><th>Room No</th><th>Total Amount</th><th>Issued Date</th><th>Status</th><th>Payment Mode</th><th class="table-actions">Actions</th></tr></thead>
+        <tbody>
+        @if (Model.Count == 0)
+        {
+            <tr>
+                <td colspan="8" class="text-center text-muted">No check-out or billing records available.</td>
+            </tr>
+        }
+
+        @foreach (var invoice in Model)
+        {
+            var isPaid = paidBookingIds.Contains(invoice.BookingId) || invoice.IsBillingDone;
+            var booking = invoice.Booking;
+            var room = booking?.Room;
+            var statusLabel = invoice.IsBillingDone ? "Check-Out" : "Checked-In";
+            var statusClass = invoice.IsBillingDone ? "text-bg-success" : "text-bg-warning";
+            var selectedPaymentMode = paymentModes.TryGetValue(invoice.BookingId, out var mode)
+                ? mode
+                : (string.IsNullOrWhiteSpace(invoice.PaymentMode) ? "Card" : invoice.PaymentMode);
+            var displayInvoiceNumber = System.Text.RegularExpressions.Regex.IsMatch(invoice.InvoiceNumber ?? string.Empty, "^INV\\d{10}$")
+                ? invoice.InvoiceNumber
+                : $"INV{invoice.IssuedAt:ddMMyy}{invoice.Id:0000}";
+
+            <tr>
+                <td>@displayInvoiceNumber</td>
+                <td>@booking?.Customer?.FullName</td>
+                <td>@room?.RoomNumber</td>
+                <td>@invoice.TotalAmount.ToString("C")</td>
+                <td>@invoice.IssuedAt.ToString("dd-MMM-yyyy")</td>
+                <td><span class="badge @statusClass">@statusLabel</span></td>
+                <td>@(isPaid ? $"Paid ({selectedPaymentMode})" : $"Pending ({selectedPaymentMode})")</td>
+                <td class="table-actions">
+                    @if (invoice.IsBillingDone)
+                    {
+                        <button class="btn btn-sm btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#invoiceViewModal-@invoice.Id">View</button>
+                    }
+                    @if (!invoice.IsBillingDone && isAdmin)
+                    {
+                        <form asp-action="UndoCheckIn" method="post" class="d-inline">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="bookingId" value="@invoice.BookingId" />
+                            <button class="btn btn-sm btn-danger" type="submit" onclick="return confirm('Undo check-in for this customer?')">Undo Check-In</button>
+                        </form>
+                    }
+                    <button class="btn btn-sm btn-warning" type="button" data-bs-toggle="modal" data-bs-target="#invoiceEditModal-@invoice.Id" disabled="@(!isAdmin)">Close Billing</button>
+                </td>
+            </tr>
+        }
+
+        </tbody>
+    </table>
+</section>
+
+@foreach (var invoice in Model)
+{
+    var isPaid = paidBookingIds.Contains(invoice.BookingId);
+    var booking = invoice.Booking;
+    var room = booking?.Room;
+    var roomType = room?.RoomType?.Name ?? "-";
+    var roomRate = room?.RatePerNight ?? 0m;
+    var guestCount = booking?.Guests?.Count > 0 ? booking.Guests.Count : 1;
+    var hasFamilyGuest = booking?.Guests?.Any(guest =>
+        !guest.IsPrimary &&
+        (guest.RelationshipToPrimary == "Spouse" ||
+         guest.RelationshipToPrimary == "Child" ||
+         guest.RelationshipToPrimary == "Parent" ||
+         guest.RelationshipToPrimary == "Sibling")) == true;
+    var guestType = guestCount <= 1 ? "Single" : (hasFamilyGuest ? "Family" : "Group");
+    var totalDays = booking is null ? 0 : Math.Max(1, booking.CheckOutDate.DayNumber - booking.CheckInDate.DayNumber);
+    var checkInDateTime = booking is null ? DateTime.MinValue : booking.CheckInDate.ToDateTime(new TimeOnly(12, 0));
+    var checkOutDateTime = booking is null ? DateTime.MinValue : booking.CheckOutDate.ToDateTime(new TimeOnly(11, 0));
+    var stayDuration = totalDays <= 0 ? "-" : $"{totalDays} Day(s)";
+    var advanceAmount = booking?.AdvanceAmount ?? 0m;
+    var sgstRate = FindTax("SGST")?.Value ?? 9m;
+    var cgstRate = FindTax("CGST")?.Value ?? 9m;
+    var combinedTaxRate = sgstRate + cgstRate;
+    var cgst = combinedTaxRate <= 0 ? decimal.Round(invoice.TaxAmount / 2m, 2) : decimal.Round(invoice.TaxAmount * cgstRate / combinedTaxRate, 2);
+    var sgst = decimal.Round(invoice.TaxAmount - cgst, 2);
+    var selectedPaymentMode = paymentModes.TryGetValue(invoice.BookingId, out var mode)
+        ? mode
+        : (string.IsNullOrWhiteSpace(invoice.PaymentMode) ? "Card" : invoice.PaymentMode);
+    var displayInvoiceNumber = System.Text.RegularExpressions.Regex.IsMatch(invoice.InvoiceNumber ?? string.Empty, "^INV\\d{10}$")
+        ? invoice.InvoiceNumber
+        : $"INV{invoice.IssuedAt:ddMMyy}{invoice.Id:0000}";
+    var restaurantItems = invoice.LineItems
+        .Where(item => item.Category == "Restaurant")
+        .OrderBy(item => item.ServiceDate)
+        .ThenBy(item => item.Id)
+        .ToList();
+    var amenitiesItems = invoice.LineItems
+        .Where(item => item.Category == "Amenities")
+        .OrderBy(item => item.ServiceDate)
+        .ThenBy(item => item.Id)
+        .ToList();
+    var restaurantItemsJson = System.Text.Json.JsonSerializer.Serialize(
+        restaurantItems.Select(item => new
+        {
+            name = item.ItemName,
+            date = item.ServiceDate.ToString("yyyy-MM-dd"),
+            qty = item.Quantity,
+            price = item.Price,
+            amount = item.Amount,
+            taxAmount = item.TaxAmount,
+            totalAmount = item.TotalAmount > 0 ? item.TotalAmount : item.Amount + item.TaxAmount
+        }));
+    var amenitiesItemsJson = System.Text.Json.JsonSerializer.Serialize(
+        amenitiesItems.Select(item => new
+        {
+            name = item.ItemName,
+            date = item.ServiceDate.ToString("yyyy-MM-dd"),
+            qty = item.Quantity,
+            price = item.Price,
+            amount = item.Amount,
+            taxAmount = item.TaxAmount,
+            totalAmount = item.TotalAmount > 0 ? item.TotalAmount : item.Amount + item.TaxAmount
+        }));
+    var restaurantBillingTotal = restaurantItems.Count == 0 ? invoice.RestaurantAmount : restaurantItems.Sum(item => item.TotalAmount > 0 ? item.TotalAmount : item.Amount + item.TaxAmount);
+    var amenitiesBillingTotal = amenitiesItems.Count == 0 ? invoice.AmenitiesAmount : amenitiesItems.Sum(item => item.TotalAmount > 0 ? item.TotalAmount : item.Amount + item.TaxAmount);
+    var lineItemTaxTotal = restaurantItems.Sum(item => item.TaxAmount) + amenitiesItems.Sum(item => item.TaxAmount);
+    var roomBillingBaseTotal = decimal.Round((roomRate * totalDays) + Math.Max(0, invoice.TaxAmount - lineItemTaxTotal) - advanceAmount, 2);
+
+    <div class="modal fade" id="invoiceViewModal-@invoice.Id" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header bg-primary text-white">
+                    <h2 class="modal-title fs-5">Invoice Details - @displayInvoiceNumber</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-md-4"><label class="form-label">Customer Name</label><input class="form-control" value="@booking?.Customer?.FullName" readonly /></div>
+                        <div class="col-md-4"><label class="form-label">Customer GST</label><input class="form-control" value="@booking?.Customer?.CustomerGst" readonly /></div>
+                        <div class="col-md-4"><label class="form-label">No of Guest</label><input class="form-control" value="@guestCount" readonly /></div>
+                        <div class="col-md-4"><label class="form-label">Guest Type</label><input class="form-control" value="@guestType" readonly /></div>
+                        <div class="col-md-4"><label class="form-label">Room Number</label><input class="form-control" value="@room?.RoomNumber" readonly /></div>
+                        <div class="col-md-4"><label class="form-label">Room Type</label><input class="form-control" value="@roomType" readonly /></div>
+                        <div class="col-md-4"><label class="form-label">Room Cost</label><input class="form-control" value="@roomRate.ToString("F2")" readonly /></div>
+                        <div class="col-md-4"><label class="form-label">Check-In Date Time</label><input class="form-control" value="@(checkInDateTime == DateTime.MinValue ? "-" : checkInDateTime.ToString("dd-MMM-yyyy HH:mm"))" readonly /></div>
+                        <div class="col-md-4"><label class="form-label">Check-Out Date Time</label><input class="form-control" value="@(checkOutDateTime == DateTime.MinValue ? "-" : checkOutDateTime.ToString("dd-MMM-yyyy HH:mm"))" readonly /></div>
+                        <div class="col-md-4"><label class="form-label">Stay Duration</label><input class="form-control" value="@stayDuration" readonly /></div>
+                        <div class="col-md-4"><label class="form-label">Resturant Amount</label><input class="form-control" value="@restaurantBillingTotal.ToString("F2")" readonly /></div>
+                        <div class="col-md-4"><label class="form-label">Amenities Cost</label><input class="form-control" value="@amenitiesBillingTotal.ToString("F2")" readonly /></div>
+                        <div class="col-md-4"><label class="form-label">Advanced Amount</label><input class="form-control" value="@advanceAmount.ToString("F2")" readonly /></div>
+                        <div class="col-md-4"><label class="form-label">SGST(@sgstRate.ToString("N2")%)</label><input class="form-control" value="@sgst.ToString("F2")" readonly /></div>
+                        <div class="col-md-4"><label class="form-label">CGST(@cgstRate.ToString("N2")%)</label><input class="form-control" value="@cgst.ToString("F2")" readonly /></div>
+                        <div class="col-md-4"><label class="form-label">Final Amount To Be Paid</label><input class="form-control" value="@invoice.TotalAmount.ToString("F2")" readonly /></div>
+                        <div class="col-md-4"><label class="form-label">Payment Mode</label><input class="form-control" value="@selectedPaymentMode" readonly /></div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <form asp-action="SendInvoiceEmail" method="post" class="d-inline">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" value="@invoice.Id" />
+                        <button class="btn btn-info" type="submit" disabled="@(!invoice.IsBillingDone || string.IsNullOrWhiteSpace(booking?.Customer?.Email))">Send Email</button>
+                    </form>
+                    <form asp-action="UpdateInvoiceExtras" method="post" class="d-inline">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="invoiceId" value="@invoice.Id" />
+                        <input type="hidden" name="restaurantAmount" value="@invoice.RestaurantAmount.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)" />
+                        <input type="hidden" name="amenitiesAmount" value="@invoice.AmenitiesAmount.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)" />
+                        <input type="hidden" name="roomStatus" value="@((room?.Status ?? HotelManagementSystem.Domain.Enums.RoomStatus.Cleaning).ToString())" />
+                        <input type="hidden" name="paymentMode" value="@selectedPaymentMode" />
+                        <input type="hidden" name="restaurantItemsJson" value="@restaurantItemsJson" />
+                        <input type="hidden" name="amenitiesItemsJson" value="@amenitiesItemsJson" />
+                        <button class="btn btn-primary" type="submit" name="generateInvoice" value="true" disabled="@(!invoice.IsBillingDone)">Generate Invoice</button>
+                    </form>
+                    <button class="btn btn-warning" type="button" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade invoice-edit-modal" id="invoiceEditModal-@invoice.Id" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
+            <div class="modal-content">
+                <form asp-action="UpdateInvoiceExtras" method="post" class="invoice-edit-form">
+                    <div class="modal-header bg-primary text-white">
+                        <h2 class="modal-title fs-5">Checkout & Generate Invoice - @displayInvoiceNumber</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <input type="hidden" name="invoiceId" value="@invoice.Id" />
+                        <input type="hidden" class="base-total" value="@roomBillingBaseTotal" />
+                        <input type="hidden" name="restaurantItemsJson" id="restaurantItemsJson-@invoice.Id" value="@restaurantItemsJson" />
+                        <input type="hidden" name="amenitiesItemsJson" id="amenitiesItemsJson-@invoice.Id" value="@amenitiesItemsJson" />
+
+                        <div class="row g-3">
+                            <div class="col-md-4"><label class="form-label">Customer Name</label><input class="form-control" value="@booking?.Customer?.FullName" readonly /></div>
+                            <div class="col-md-4"><label class="form-label">No of Guest</label><input class="form-control" value="@guestCount" readonly /></div>
+                            <div class="col-md-4"><label class="form-label">Guest Type</label><input class="form-control" value="@guestType" readonly /></div>
+                            <div class="col-md-4"><label class="form-label">Room Number</label><input class="form-control" value="@room?.RoomNumber" readonly /></div>
+                            <div class="col-md-4"><label class="form-label">Room Type</label><input class="form-control" value="@roomType" readonly /></div>
+                            <div class="col-md-4"><label class="form-label">Room Cost</label><input class="form-control" value="@roomRate.ToString("F2")" readonly /></div>
+                            <div class="col-md-4"><label class="form-label">Check-In Date Time</label><input class="form-control" value="@(checkInDateTime == DateTime.MinValue ? "-" : checkInDateTime.ToString("dd-MMM-yyyy HH:mm"))" readonly /></div>
+                            <div class="col-md-4"><label class="form-label">Check-Out Date Time</label><input class="form-control" value="@(checkOutDateTime == DateTime.MinValue ? "-" : checkOutDateTime.ToString("dd-MMM-yyyy HH:mm"))" readonly /></div>
+                            <div class="col-md-4"><label class="form-label">Stay Duration</label><input class="form-control" value="@stayDuration" readonly /></div>
+                            <div class="col-md-4">
+                                <label class="form-label">Resturant Amount</label>
+                                <div class="input-group">
+                                    <input id="restaurantAmount-@invoice.Id" name="restaurantAmount" value="@restaurantBillingTotal.ToString("F2")" class="form-control category-amount" type="number" min="0" step="0.01" readonly required />
+                                    <button class="btn btn-primary open-line-modal" type="button" data-bs-target="#restaurantItemsModal-@invoice.Id" data-bs-toggle="modal" data-bs-dismiss="modal">+</button>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Amenities Cost</label>
+                                <div class="input-group">
+                                    <input id="amenitiesAmount-@invoice.Id" name="amenitiesAmount" value="@amenitiesBillingTotal.ToString("F2")" class="form-control category-amount" type="number" min="0" step="0.01" readonly required />
+                                    <button class="btn btn-primary open-line-modal" type="button" data-bs-target="#amenitiesItemsModal-@invoice.Id" data-bs-toggle="modal" data-bs-dismiss="modal">+</button>
+                                </div>
+                            </div>
+                            <div class="col-md-4"><label class="form-label">Advanced Amount</label><input class="form-control" value="@advanceAmount.ToString("F2")" readonly /></div>
+                            <div class="col-md-4"><label class="form-label">SGST(@sgstRate.ToString("N2")%)</label><input class="form-control" value="@sgst.ToString("F2")" readonly /></div>
+                            <div class="col-md-4"><label class="form-label">CGST(@cgstRate.ToString("N2")%)</label><input class="form-control" value="@cgst.ToString("F2")" readonly /></div>
+                            <div class="col-md-4"><label class="form-label">Final Amount To Be Paid</label><input class="form-control final-amount" value="@invoice.TotalAmount.ToString("F2")" readonly /></div>
+                            <div class="col-md-4">
+                                <label class="form-label">Room Status</label>
+                                <select name="roomStatus" class="form-select">
+                                    <option value="Available" selected="@(room?.Status == HotelManagementSystem.Domain.Enums.RoomStatus.Available ? "selected" : null)">Available</option>
+                                    <option value="Maintenance" selected="@(room?.Status == HotelManagementSystem.Domain.Enums.RoomStatus.Maintenance ? "selected" : null)">Maintenance</option>
+                                    <option value="Cleaning" selected="@(room?.Status == HotelManagementSystem.Domain.Enums.RoomStatus.Cleaning ? "selected" : null)">Cleaning</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Payment Mode</label>
+                                <select name="paymentMode" class="form-select">
+                                    <option value="Card" selected="@(selectedPaymentMode == "Card" ? "selected" : null)">Card</option>
+                                    <option value="UPI" selected="@(selectedPaymentMode == "UPI" ? "selected" : null)">UPI</option>
+                                    <option value="Bank Transfer" selected="@(selectedPaymentMode == "Bank Transfer" ? "selected" : null)">Bank Transfer</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button class="btn btn-success" type="submit">Save</button>
+                        <button class="btn btn-primary" type="submit" name="generateInvoice" value="true" disabled="@(!invoice.IsBillingDone)">Generate Invoice</button>
+                        <button class="btn btn-warning" type="button" data-bs-dismiss="modal">Close</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade line-items-modal" id="restaurantItemsModal-@invoice.Id" tabindex="-1" aria-hidden="true" data-target-input="restaurantAmount-@invoice.Id" data-parent-modal="invoiceEditModal-@invoice.Id" data-tax-type="@(restaurantTax?.ValueType ?? "Percent")" data-tax-value="@((restaurantTax?.Value ?? 0).ToString("F2", System.Globalization.CultureInfo.InvariantCulture))" data-tax-label="@TaxLabel(restaurantTax)">
+        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header bg-primary text-white">
+                    <h2 class="modal-title fs-5">Restaurant Details - @displayInvoiceNumber</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-2"><label class="form-label">Item</label><input class="form-control line-item-name" /></div>
+                        <div class="col-md-2"><label class="form-label">Date</label><input class="form-control line-item-date" type="date" value="@DateTime.Today.ToString("yyyy-MM-dd")" /></div>
+                        <div class="col-md-1"><label class="form-label">Quantity</label><input class="form-control line-item-qty" type="number" min="1" step="1" value="1" /></div>
+                        <div class="col-md-2"><label class="form-label">Price</label><input class="form-control line-item-price" type="number" min="0" step="0.01" value="0.00" /></div>
+                        <div class="col-md-1"><label class="form-label">Tax</label><input class="form-control line-item-tax-label" value="@TaxLabel(restaurantTax)" readonly /></div>
+                        <div class="col-md-2"><label class="form-label">Tax Amount</label><input class="form-control line-item-tax-amount" type="number" value="0.00" readonly /></div>
+                        <div class="col-md-2"><label class="form-label">Total Price</label><input class="form-control line-item-total" type="number" value="0.00" readonly /></div>
+                    </div>
+                    <div class="d-flex justify-content-end mb-2">
+                        <button type="button" class="btn btn-success add-line-item">Add Item</button>
+                    </div>
+                    <table class="table align-middle">
+                        <thead><tr><th>Item</th><th>Date</th><th>Qty</th><th>Price</th><th>Amount</th><th>Tax</th><th>Tax Amount</th><th>Total Price</th><th class="table-actions">Actions</th></tr></thead>
+                        <tbody class="line-items-body">
+                        @if (restaurantItems.Count == 0 && invoice.RestaurantAmount > 0)
+                        {
+                            <tr data-amount="@invoice.RestaurantAmount.ToString("F2")" data-tax-amount="0.00" data-total-amount="@invoice.RestaurantAmount.ToString("F2")">
+                                <td>Manual Entry</td>
+                                <td>@invoice.IssuedAt.ToString("yyyy-MM-dd")</td>
+                                <td>1</td>
+                                <td>@invoice.RestaurantAmount.ToString("F2")</td>
+                                <td>@invoice.RestaurantAmount.ToString("F2")</td>
+                                <td>@TaxLabel(restaurantTax)</td>
+                                <td>0.00</td>
+                                <td>@invoice.RestaurantAmount.ToString("F2")</td>
+                                <td class="table-actions"><button type="button" class="btn btn-sm btn-warning remove-line-item">Delete</button></td>
+                            </tr>
+                        }
+                        @foreach (var item in restaurantItems)
+                        {
+                            var itemTotal = item.TotalAmount > 0 ? item.TotalAmount : item.Amount + item.TaxAmount;
+                            <tr data-amount="@item.Amount.ToString("F2")" data-tax-amount="@item.TaxAmount.ToString("F2")" data-total-amount="@itemTotal.ToString("F2")">
+                                <td>@item.ItemName</td>
+                                <td>@item.ServiceDate.ToString("yyyy-MM-dd")</td>
+                                <td>@item.Quantity</td>
+                                <td>@item.Price.ToString("F2")</td>
+                                <td>@item.Amount.ToString("F2")</td>
+                                <td>@TaxLabel(restaurantTax)</td>
+                                <td>@item.TaxAmount.ToString("F2")</td>
+                                <td>@itemTotal.ToString("F2")</td>
+                                <td class="table-actions"><button type="button" class="btn btn-sm btn-warning remove-line-item">Delete</button></td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                    <div class="row justify-content-end">
+                        <div class="col-md-3">
+                            <label class="form-label">Total Price</label>
+                            <input class="form-control line-items-total" value="@(restaurantItems.Count == 0 ? invoice.RestaurantAmount.ToString("F2") : restaurantItems.Sum(item => item.TotalAmount > 0 ? item.TotalAmount : item.Amount + item.TaxAmount).ToString("F2"))" readonly />
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-success save-line-items" type="button" data-bs-target="#invoiceEditModal-@invoice.Id" data-bs-toggle="modal" data-bs-dismiss="modal">Save</button>
+                    <button class="btn btn-warning" type="button" data-bs-target="#invoiceEditModal-@invoice.Id" data-bs-toggle="modal" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade line-items-modal" id="amenitiesItemsModal-@invoice.Id" tabindex="-1" aria-hidden="true" data-target-input="amenitiesAmount-@invoice.Id" data-parent-modal="invoiceEditModal-@invoice.Id" data-tax-type="@(amenitiesTax?.ValueType ?? "Percent")" data-tax-value="@((amenitiesTax?.Value ?? 0).ToString("F2", System.Globalization.CultureInfo.InvariantCulture))" data-tax-label="@TaxLabel(amenitiesTax)">
+        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header bg-primary text-white">
+                    <h2 class="modal-title fs-5">Amenities Details - @displayInvoiceNumber</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-2"><label class="form-label">Item</label><input class="form-control line-item-name" /></div>
+                        <div class="col-md-2"><label class="form-label">Date</label><input class="form-control line-item-date" type="date" value="@DateTime.Today.ToString("yyyy-MM-dd")" /></div>
+                        <div class="col-md-1"><label class="form-label">Quantity</label><input class="form-control line-item-qty" type="number" min="1" step="1" value="1" /></div>
+                        <div class="col-md-2"><label class="form-label">Price</label><input class="form-control line-item-price" type="number" min="0" step="0.01" value="0.00" /></div>
+                        <div class="col-md-1"><label class="form-label">Tax</label><input class="form-control line-item-tax-label" value="@TaxLabel(amenitiesTax)" readonly /></div>
+                        <div class="col-md-2"><label class="form-label">Tax Amount</label><input class="form-control line-item-tax-amount" type="number" value="0.00" readonly /></div>
+                        <div class="col-md-2"><label class="form-label">Total Price</label><input class="form-control line-item-total" type="number" value="0.00" readonly /></div>
+                    </div>
+                    <div class="d-flex justify-content-end mb-2">
+                        <button type="button" class="btn btn-success add-line-item">Add Item</button>
+                    </div>
+                    <table class="table align-middle">
+                        <thead><tr><th>Item</th><th>Date</th><th>Qty</th><th>Price</th><th>Amount</th><th>Tax</th><th>Tax Amount</th><th>Total Price</th><th class="table-actions">Actions</th></tr></thead>
+                        <tbody class="line-items-body">
+                        @if (amenitiesItems.Count == 0 && invoice.AmenitiesAmount > 0)
+                        {
+                            <tr data-amount="@invoice.AmenitiesAmount.ToString("F2")" data-tax-amount="0.00" data-total-amount="@invoice.AmenitiesAmount.ToString("F2")">
+                                <td>Manual Entry</td>
+                                <td>@invoice.IssuedAt.ToString("yyyy-MM-dd")</td>
+                                <td>1</td>
+                                <td>@invoice.AmenitiesAmount.ToString("F2")</td>
+                                <td>@invoice.AmenitiesAmount.ToString("F2")</td>
+                                <td>@TaxLabel(amenitiesTax)</td>
+                                <td>0.00</td>
+                                <td>@invoice.AmenitiesAmount.ToString("F2")</td>
+                                <td class="table-actions"><button type="button" class="btn btn-sm btn-warning remove-line-item">Delete</button></td>
+                            </tr>
+                        }
+                        @foreach (var item in amenitiesItems)
+                        {
+                            var itemTotal = item.TotalAmount > 0 ? item.TotalAmount : item.Amount + item.TaxAmount;
+                            <tr data-amount="@item.Amount.ToString("F2")" data-tax-amount="@item.TaxAmount.ToString("F2")" data-total-amount="@itemTotal.ToString("F2")">
+                                <td>@item.ItemName</td>
+                                <td>@item.ServiceDate.ToString("yyyy-MM-dd")</td>
+                                <td>@item.Quantity</td>
+                                <td>@item.Price.ToString("F2")</td>
+                                <td>@item.Amount.ToString("F2")</td>
+                                <td>@TaxLabel(amenitiesTax)</td>
+                                <td>@item.TaxAmount.ToString("F2")</td>
+                                <td>@itemTotal.ToString("F2")</td>
+                                <td class="table-actions"><button type="button" class="btn btn-sm btn-warning remove-line-item">Delete</button></td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                    <div class="row justify-content-end">
+                        <div class="col-md-3">
+                            <label class="form-label">Total Price</label>
+                            <input class="form-control line-items-total" value="@(amenitiesItems.Count == 0 ? invoice.AmenitiesAmount.ToString("F2") : amenitiesItems.Sum(item => item.TotalAmount > 0 ? item.TotalAmount : item.Amount + item.TaxAmount).ToString("F2"))" readonly />
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-success save-line-items" type="button" data-bs-target="#invoiceEditModal-@invoice.Id" data-bs-toggle="modal" data-bs-dismiss="modal">Save</button>
+                    <button class="btn btn-warning" type="button" data-bs-target="#invoiceEditModal-@invoice.Id" data-bs-toggle="modal" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <style>
+        .invoice-edit-modal .modal-dialog {
+            margin-top: 0.75rem;
+            margin-bottom: 0.75rem;
+            height: calc(100% - 1.5rem);
+        }
+
+        .invoice-edit-modal .modal-content {
+            height: 100%;
+            max-height: calc(100vh - 1.5rem);
+        }
+
+        .invoice-edit-form {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            min-height: 0;
+        }
+
+        .invoice-edit-form .modal-body {
+            min-height: 0;
+            overflow-y: auto;
+        }
+    </style>
+    <script>
+        (() => {
+            function toNumber(value) {
+                const parsed = Number.parseFloat(value);
+                return Number.isFinite(parsed) ? parsed : 0;
+            }
+
+            function computeLiveAmount(modal) {
+                const qty = toNumber(modal.querySelector('.line-item-qty')?.value);
+                const price = toNumber(modal.querySelector('.line-item-price')?.value);
+                const amount = Math.max(0, qty * price);
+                const taxType = modal.dataset.taxType || 'Percent';
+                const taxValue = toNumber(modal.dataset.taxValue);
+                const taxAmount = taxType.toLowerCase() === 'inr' ? taxValue : amount * taxValue / 100;
+                const total = amount + Math.max(0, taxAmount);
+                const taxAmountInput = modal.querySelector('.line-item-tax-amount');
+                const totalInput = modal.querySelector('.line-item-total');
+                if (taxAmountInput) {
+                    taxAmountInput.value = Math.max(0, taxAmount).toFixed(2);
+                }
+                if (totalInput) {
+                    totalInput.value = total.toFixed(2);
+                }
+            }
+
+            function recalcLineItemsTotal(modal) {
+                let total = 0;
+                modal.querySelectorAll('.line-items-body tr').forEach(row => {
+                    total += toNumber(row.dataset.totalAmount);
+                });
+
+                const totalInput = modal.querySelector('.line-items-total');
+                if (totalInput) {
+                    totalInput.value = total.toFixed(2);
+                }
+
+                return total;
+            }
+
+            function recalcFinalAmount(editForm) {
+                const baseTotal = toNumber(editForm.querySelector('.base-total')?.value);
+                const restaurant = toNumber(editForm.querySelector('[name="restaurantAmount"]')?.value);
+                const amenities = toNumber(editForm.querySelector('[name="amenitiesAmount"]')?.value);
+                const finalAmount = baseTotal + restaurant + amenities;
+                const finalField = editForm.querySelector('.final-amount');
+                if (finalField) {
+                    finalField.value = finalAmount.toFixed(2);
+                }
+            }
+
+            function collectLineItems(modal) {
+                const items = [];
+                modal.querySelectorAll('.line-items-body tr').forEach(row => {
+                    const cells = row.querySelectorAll('td');
+                    if (cells.length < 8) {
+                        return;
+                    }
+
+                    const name = cells[0].textContent.trim();
+                    const date = cells[1].textContent.trim();
+                    const qty = toNumber(cells[2].textContent.trim());
+                    const price = toNumber(cells[3].textContent.trim());
+                    const amount = toNumber(cells[4].textContent.trim());
+                    const taxAmount = toNumber(cells[6].textContent.trim());
+                    const totalAmount = toNumber(cells[7].textContent.trim());
+                    if (!name || !date || qty <= 0 || price < 0) {
+                        return;
+                    }
+
+                    items.push({ name, date, qty, price, amount, taxAmount, totalAmount });
+                });
+
+                return items;
+            }
+
+            function syncModalItemsJson(modal) {
+                const targetInputId = modal.dataset.targetInput || '';
+                const invoiceId = targetInputId.includes('-') ? targetInputId.split('-').pop() : '';
+                if (!invoiceId) {
+                    return;
+                }
+
+                const hiddenName = targetInputId.startsWith('restaurantAmount-') ? 'restaurantItemsJson' : 'amenitiesItemsJson';
+                const hiddenInput = document.getElementById(`${hiddenName}-${invoiceId}`);
+                if (!hiddenInput) {
+                    return;
+                }
+
+                hiddenInput.value = JSON.stringify(collectLineItems(modal));
+            }
+
+            document.addEventListener('input', event => {
+                const modal = event.target.closest('.line-items-modal');
+                if (!modal) {
+                    return;
+                }
+
+                if (event.target.classList.contains('line-item-qty') || event.target.classList.contains('line-item-price')) {
+                    computeLiveAmount(modal);
+                }
+            });
+
+            document.addEventListener('click', event => {
+                const addItemButton = event.target.closest('.add-line-item');
+                if (addItemButton) {
+                    const modal = addItemButton.closest('.line-items-modal');
+                    if (!modal) {
+                        return;
+                    }
+
+                    const nameInput = modal.querySelector('.line-item-name');
+                    const dateInput = modal.querySelector('.line-item-date');
+                    const qtyInput = modal.querySelector('.line-item-qty');
+                    const priceInput = modal.querySelector('.line-item-price');
+                    const taxAmountInput = modal.querySelector('.line-item-tax-amount');
+                    const totalInput = modal.querySelector('.line-item-total');
+                    const name = nameInput?.value.trim() ?? '';
+                    const serviceDate = dateInput?.value ?? '';
+                    const qty = toNumber(qtyInput?.value);
+                    const price = toNumber(priceInput?.value);
+                    const amount = Math.max(0, qty * price);
+                    const taxAmount = toNumber(taxAmountInput?.value);
+                    const totalAmount = toNumber(totalInput?.value);
+                    const taxLabel = modal.dataset.taxLabel || '0%';
+
+                    if (!name || !serviceDate || qty <= 0 || price < 0) {
+                        window.toastr?.error('Please enter item, date, quantity, and price.');
+                        return;
+                    }
+
+                    const row = document.createElement('tr');
+                    row.dataset.amount = amount.toFixed(2);
+                    row.dataset.taxAmount = taxAmount.toFixed(2);
+                    row.dataset.totalAmount = totalAmount.toFixed(2);
+                    row.innerHTML = `
+                        <td>${name}</td>
+                        <td>${serviceDate}</td>
+                        <td>${qty}</td>
+                        <td>${price.toFixed(2)}</td>
+                        <td>${amount.toFixed(2)}</td>
+                        <td>${taxLabel}</td>
+                        <td>${taxAmount.toFixed(2)}</td>
+                        <td>${totalAmount.toFixed(2)}</td>
+                        <td class="table-actions"><button type="button" class="btn btn-sm btn-warning remove-line-item">Delete</button></td>
+                    `;
+                    modal.querySelector('.line-items-body')?.appendChild(row);
+                    recalcLineItemsTotal(modal);
+
+                    if (nameInput) nameInput.value = '';
+                    if (qtyInput) qtyInput.value = '1';
+                    if (priceInput) priceInput.value = '0.00';
+                    if (taxAmountInput) taxAmountInput.value = '0.00';
+                    if (totalInput) totalInput.value = '0.00';
+                }
+
+                const removeItemButton = event.target.closest('.remove-line-item');
+                if (removeItemButton) {
+                    const modal = removeItemButton.closest('.line-items-modal');
+                    removeItemButton.closest('tr')?.remove();
+                    if (modal) {
+                        recalcLineItemsTotal(modal);
+                    }
+                }
+
+                const saveLineItemsButton = event.target.closest('.save-line-items');
+                if (saveLineItemsButton) {
+                    const modal = saveLineItemsButton.closest('.line-items-modal');
+                    if (!modal) {
+                        return;
+                    }
+
+                    const targetInputId = modal.dataset.targetInput;
+                    const targetInput = targetInputId ? document.getElementById(targetInputId) : null;
+                    const total = recalcLineItemsTotal(modal);
+                    if (targetInput) {
+                        targetInput.value = total.toFixed(2);
+                        const editForm = targetInput.closest('.invoice-edit-form');
+                        if (editForm) {
+                            recalcFinalAmount(editForm);
+                        }
+                    }
+
+                    syncModalItemsJson(modal);
+                }
+            });
+
+            document.querySelectorAll('.invoice-edit-form').forEach(form => {
+                recalcFinalAmount(form);
+
+                form.addEventListener('submit', () => {
+                    const invoiceId = form.querySelector('[name="invoiceId"]')?.value;
+                    if (!invoiceId) {
+                        return;
+                    }
+
+                    const restaurantModal = document.getElementById(`restaurantItemsModal-${invoiceId}`);
+                    const amenitiesModal = document.getElementById(`amenitiesItemsModal-${invoiceId}`);
+                    if (restaurantModal) {
+                        syncModalItemsJson(restaurantModal);
+                    }
+
+                    if (amenitiesModal) {
+                        syncModalItemsJson(amenitiesModal);
+                    }
+                });
+            });
+
+            document.querySelectorAll('.line-items-modal').forEach(modal => {
+                computeLiveAmount(modal);
+            });
+        })();
+    </script>
+}

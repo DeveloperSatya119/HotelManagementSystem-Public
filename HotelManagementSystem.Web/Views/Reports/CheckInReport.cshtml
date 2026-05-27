@@ -1,0 +1,58 @@
+@model IReadOnlyList<HotelManagementSystem.Domain.Entities.CheckIn>
+
+@{
+    ViewData["Title"] = "CheckIn Report";
+    var rooms = (IReadOnlyList<HotelManagementSystem.Domain.Entities.Room>)ViewBag.Rooms;
+}
+
+@* <div class="page-heading"> *@
+@*     <div><h1>CheckIn Report</h1></div> *@
+@* </div> *@
+
+<section class="content-panel">
+    <form method="get" class="row g-2 mb-3">
+        <div class="col-md-2"><input type="date" name="fromDate" class="form-control" value="@ViewBag.FromDate" /></div>
+        <div class="col-md-2"><input type="date" name="toDate" class="form-control" value="@ViewBag.ToDate" /></div>
+        <div class="col-md-3">
+            <select name="roomId" class="form-select">
+                <option value="">All rooms</option>
+                @foreach (var room in rooms)
+                {
+                    <option value="@room.Id" selected="@(room.Id == (int?)ViewBag.RoomId)">@room.RoomNumber</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-3"><input name="q" class="form-control" placeholder="Search customer or room" value="@ViewBag.Query" /></div>
+        <div class="col-md-1"><button class="btn btn-primary w-100" type="submit">Go</button></div>
+        <div class="col-md-1">
+            <a class="btn btn-success w-100"
+               asp-action="CheckInReport"
+               asp-route-fromDate="@ViewBag.FromDate"
+               asp-route-toDate="@ViewBag.ToDate"
+               asp-route-roomId="@ViewBag.RoomId"
+               asp-route-q="@ViewBag.Query"
+               asp-route-export="true">Export Excel</a>
+        </div>
+    </form>
+
+    <table class="table align-middle">
+        <thead><tr><th>Checked-In At</th><th>Customer</th><th>Room</th><th>Booking Check-In</th><th>Booking Check-Out</th><th>Notes</th></tr></thead>
+        <tbody>
+        @if (Model.Count == 0)
+        {
+            <tr><td colspan="6" class="text-center text-muted">No check-in records found.</td></tr>
+        }
+        @foreach (var item in Model)
+        {
+            <tr>
+                <td>@item.CheckedInAt.ToString("dd-MMM-yyyy HH:mm")</td>
+                <td>@item.Booking?.Customer?.FullName</td>
+                <td>@item.Booking?.Room?.RoomNumber</td>
+                <td>@item.Booking?.CheckInDate</td>
+                <td>@item.Booking?.CheckOutDate</td>
+                <td>@item.Notes</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</section>

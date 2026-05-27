@@ -1,0 +1,68 @@
+@model IReadOnlyList<HotelManagementSystem.Domain.Entities.Booking>
+
+@{
+    ViewData["Title"] = "Booking Report";
+    var rooms = (IReadOnlyList<HotelManagementSystem.Domain.Entities.Room>)ViewBag.Rooms;
+}
+
+@* <div class="page-heading"> *@
+@*     <div><h1>Booking Report</h1></div> *@
+@* </div> *@
+
+<section class="content-panel">
+    <form method="get" class="row g-2 mb-3">
+        <div class="col-md-2"><input type="date" name="fromDate" class="form-control" value="@ViewBag.FromDate" /></div>
+        <div class="col-md-2"><input type="date" name="toDate" class="form-control" value="@ViewBag.ToDate" /></div>
+        <div class="col-md-2">
+            <select name="status" class="form-select">
+                <option value="">All statuses</option>
+                @foreach (var item in Enum.GetNames<HotelManagementSystem.Domain.Enums.BookingStatus>())
+                {
+                    <option value="@item" selected="@(item == (string?)ViewBag.Status)">@item</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-3">
+            <select name="roomId" class="form-select">
+                <option value="">All rooms</option>
+                @foreach (var room in rooms)
+                {
+                    <option value="@room.Id" selected="@(room.Id == (int?)ViewBag.RoomId)">@room.RoomNumber</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-1"><button class="btn btn-primary w-100" type="submit">Go</button></div>
+        <div class="col-md-2">
+            <a class="btn btn-success w-100"
+               asp-action="BookingReport"
+               asp-route-fromDate="@ViewBag.FromDate"
+               asp-route-toDate="@ViewBag.ToDate"
+               asp-route-status="@ViewBag.Status"
+               asp-route-roomId="@ViewBag.RoomId"
+               asp-route-export="true">Export Excel</a>
+        </div>
+    </form>
+
+    <table class="table align-middle">
+        <thead><tr><th>Booked At</th><th>Customer</th><th>Room</th><th>Room Type</th><th>Check-In</th><th>Check-Out</th><th>Advance</th><th>Status</th></tr></thead>
+        <tbody>
+        @if (Model.Count == 0)
+        {
+            <tr><td colspan="8" class="text-center text-muted">No booking records found.</td></tr>
+        }
+        @foreach (var booking in Model)
+        {
+            <tr>
+                <td>@booking.CreatedAt.ToString("dd-MMM-yyyy HH:mm")</td>
+                <td>@booking.Customer?.FullName</td>
+                <td>@booking.Room?.RoomNumber</td>
+                <td>@booking.Room?.RoomType?.Name</td>
+                <td>@booking.CheckInDate</td>
+                <td>@booking.CheckOutDate</td>
+                <td>@booking.AdvanceAmount.ToString("F2")</td>
+                <td>@booking.Status</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</section>

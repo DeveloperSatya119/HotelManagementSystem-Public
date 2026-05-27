@@ -1,0 +1,55 @@
+@{
+    ViewData["Title"] = "Database";
+    var backups = (IReadOnlyList<string>)ViewBag.Backups;
+    var backupPaths = (IReadOnlyDictionary<string, string>)ViewBag.BackupPaths;
+}
+
+@* <div class="page-heading"> *@
+@*     <div> *@
+@*         <h1>Database</h1> *@
+@*         <p>Backup and restore LocalDB data</p> *@
+@*     </div> *@
+@* </div> *@
+
+@if (TempData["Message"] is string message)
+{
+    <div class="alert alert-info">@message</div>
+}
+@if (TempData["BackupPath"] is string backupPath)
+{
+    <div class="alert alert-success">
+        Backup file path: <code>@backupPath</code>
+    </div>
+}
+
+<section class="content-panel">
+    <form asp-action="Backup" method="post">
+        <button class="btn btn-success" type="submit">Create Backup</button>
+    </form>
+</section>
+
+<section class="content-panel mt-3">
+    <h2>Available Backups</h2>
+    <table class="table">
+        <thead><tr><th>File</th><th>Path</th><th class="table-actions">Actions</th></tr></thead>
+        <tbody>
+        @foreach (var backup in backups)
+        {
+            <tr>
+                <td>@backup</td>
+                <td><code>@(backupPaths.TryGetValue(backup, out var path) ? path : "-")</code></td>
+                <td class="table-actions">
+                    <form asp-action="Restore" method="post" class="d-inline">
+                        <input name="fileName" value="@backup" type="hidden"/>
+                        <button class="btn btn-sm btn-primary" type="submit">Restore</button>
+                    </form>
+                    <form asp-action="DeleteBackup" method="post" class="d-inline">
+                        <input name="fileName" value="@backup" type="hidden"/>
+                        <button class="btn btn-sm btn-warning" type="submit">Delete</button>
+                    </form>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</section>

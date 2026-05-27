@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="220" viewBox="0 0 640 220" role="img" aria-label="Blank signature">
+  <rect width="640" height="220" fill="#fff"/>
+  <rect x="1" y="1" width="638" height="218" rx="12" fill="none" stroke="#dee2e6" stroke-width="2"/>
+  <path d="M80 145h480" stroke="#d7dee5" stroke-width="3" stroke-linecap="round"/>
+  <text x="320" y="105" fill="#6c757d" font-family="Arial, sans-serif" font-size="22" text-anchor="middle">Signature Preview</text>
+</svg>

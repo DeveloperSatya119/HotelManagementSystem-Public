@@ -1,0 +1,138 @@
+@{
+    ViewData["Title"] = "Menu Settings";
+    var users = (IReadOnlyList<HotelManagementSystem.Domain.Entities.ApplicationUser>)ViewBag.Users;
+    var selectedUserId = (int?)ViewBag.SelectedUserId;
+    var permissions = (Dictionary<string, bool>)ViewBag.Permissions;
+    var sidebarMenus = (IReadOnlyDictionary<string, string>)ViewBag.SidebarMenus;
+    var sidebarMenuGroups = (IReadOnlyDictionary<string, IReadOnlyList<string>>)ViewBag.SidebarMenuGroups;
+    var editButtons = (IReadOnlyDictionary<string, string>)ViewBag.EditButtons;
+    var updateButtons = (IReadOnlyDictionary<string, string>)ViewBag.UpdateButtons;
+    var deleteButtons = (IReadOnlyDictionary<string, string>)ViewBag.DeleteButtons;
+}
+
+@* <div class="page-heading"> *@
+@*     <div> *@
+@*         <h1>Menu Settings</h1> *@
+@*         <p>Assign menu access per person</p> *@
+@*     </div> *@
+@* </div> *@
+
+<section class="content-panel">
+    <form method="get" class="row g-2 mb-3">
+        <div class="col-md-9 menu-user-picker">
+            <select name="userId" class="form-select">
+                @foreach (var user in users)
+                {
+                    <option value="@user.Id" selected="@(user.Id == selectedUserId)">@user.FullName (@user.UserName)</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-3">
+            <button class="btn btn-primary w-100" type="submit">Load User</button>
+        </div>
+    </form>
+
+    @if (selectedUserId is not null)
+    {
+        <form method="post" class="modal-form">
+            <input type="hidden" name="userId" value="@selectedUserId"/>
+            <div class="permission-section">
+                <h2>Sidebar Menu</h2>
+                @foreach (var group in sidebarMenuGroups)
+                {
+                    <div class="permission-menu-group">
+                        <h3>@group.Key</h3>
+                        <div class="row g-3">
+                            @foreach (var key in group.Value)
+                            {
+                                if (!sidebarMenus.TryGetValue(key, out var label))
+                                {
+                                    continue;
+                                }
+
+                                var isVisible = !permissions.TryGetValue(key, out var visible) || visible;
+                                <div class="col-md-4">
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" name="visibleMenus" value="@key" checked="@isVisible"/>
+                                        <label class="form-check-label">@label</label>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+
+                @{
+                    var groupedKeys = sidebarMenuGroups.SelectMany(group => group.Value).ToHashSet();
+                    var ungroupedMenus = sidebarMenus.Where(menu => !groupedKeys.Contains(menu.Key)).ToList();
+                }
+                @if (ungroupedMenus.Any())
+                {
+                    <div class="permission-menu-group">
+                        <h3>Other</h3>
+                        <div class="row g-3">
+                            @foreach (var menu in ungroupedMenus)
+                            {
+                                var isVisible = !permissions.TryGetValue(menu.Key, out var visible) || visible;
+                                <div class="col-md-4">
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" name="visibleMenus" value="@menu.Key" checked="@isVisible"/>
+                                        <label class="form-check-label">@menu.Value</label>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+            <div class="permission-section">
+                <h2>Edit Button</h2>
+                <div class="row g-3">
+                    @foreach (var menu in editButtons)
+                    {
+                        var isVisible = !permissions.TryGetValue(menu.Key, out var visible) || visible;
+                        <div class="col-md-4">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" name="visibleMenus" value="@menu.Key" checked="@isVisible"/>
+                                <label class="form-check-label">@menu.Value</label>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+            <div class="permission-section">
+                <h2>Update Button</h2>
+                <div class="row g-3">
+                    @foreach (var menu in updateButtons)
+                    {
+                        var isVisible = !permissions.TryGetValue(menu.Key, out var visible) || visible;
+                        <div class="col-md-4">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" name="visibleMenus" value="@menu.Key" checked="@isVisible"/>
+                                <label class="form-check-label">@menu.Value</label>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+            <div class="permission-section">
+                <h2>Delete Button</h2>
+                <div class="row g-3">
+                    @foreach (var menu in deleteButtons)
+                    {
+                        var isVisible = !permissions.TryGetValue(menu.Key, out var visible) || visible;
+                        <div class="col-md-4">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" name="visibleMenus" value="@menu.Key" checked="@isVisible"/>
+                                <label class="form-check-label">@menu.Value</label>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+            <div class="form-actions">
+                <button class="btn btn-primary" type="submit">Save Permissions</button>
+            </div>
+        </form>
+    }
+</section>

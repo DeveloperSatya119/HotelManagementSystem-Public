@@ -1,0 +1,100 @@
+@model IReadOnlyList<HotelManagementSystem.Domain.Entities.ApplicationUser>
+
+@{
+    ViewData["Title"] = "Users";
+    var roles = (IReadOnlyList<HotelManagementSystem.Domain.Entities.Role>)ViewBag.Roles;
+}
+
+<div class="page-heading">
+    <div>
+        @* <h1>Users</h1> *@
+        @* <p>Staff accounts and role access</p> *@
+    </div>
+    <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#addUserModal">Add User</button>
+</div>
+
+@if (TempData["Message"] is string message)
+{
+    <div class="alert alert-warning">@message</div>
+}
+
+<section class="content-panel">
+    <form method="get" class="row g-2 mb-3">
+        <div class="col-md-9">
+            <input name="q" value="@ViewBag.Query" class="form-control" placeholder="Search name, username, email, or role"/>
+        </div>
+        <div class="col-md-3">
+            <button class="btn btn-primary w-100" type="submit">Search</button>
+        </div>
+    </form>
+    <table class="table align-middle app-data-table">
+        <thead><tr><th>Full Name</th><th>Username</th><th>Email</th><th>Role</th><th>Status</th><th class="table-actions">Actions</th></tr></thead>
+        <tbody>
+        @foreach (var user in Model)
+        {
+            <tr>
+                <td>@user.FullName</td>
+                <td>@user.UserName</td>
+                <td>@(string.IsNullOrWhiteSpace(user.Email) ? "-" : user.Email)</td>
+                <td>@user.Role</td>
+                <td>@(user.IsActive ? "Active" : "Inactive")</td>
+                <td class="table-actions"><button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#editUserModal-@user.Id">Edit</button></td>
+            </tr>
+            <div class="modal fade" id="editUserModal-@user.Id" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-lg modal-dialog-centered">
+                    <div class="modal-content">
+                        <form asp-action="Edit" asp-route-id="@user.Id" method="post" class="modal-form">
+                            <div class="modal-header">
+                                <h2 class="modal-title fs-5">Edit User</h2>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body">
+                                <input name="Id" value="@user.Id" type="hidden"/>
+                                <div class="row g-3">
+                                    <div class="col-md-6"><label class="form-label">Full Name</label><input name="FullName" value="@user.FullName" class="form-control" required/></div>
+                                    <div class="col-md-6"><label class="form-label">Username</label><input name="UserName" value="@user.UserName" class="form-control" required/></div>
+                                    <div class="col-md-6"><label class="form-label">Email Address</label><input name="Email" value="@user.Email" type="email" class="form-control"/></div>
+                                    <div class="col-md-6"><label class="form-label">Password</label><input name="Password" type="password" class="form-control"/></div>
+                                    <div class="col-md-4"><label class="form-label">Role</label><select name="Role" class="form-select" required>@foreach (var role in roles) { <option value="@role.Name" selected="@(role.Name == user.Role)">@role.Name</option> }</select></div>
+                                    <div class="col-md-2 d-flex align-items-end"><div class="form-check"><input name="IsActive" value="true" type="checkbox" class="form-check-input" checked="@user.IsActive"/><label class="form-check-label">Active</label></div></div>
+                                </div>
+                            </div>
+                            <div class="modal-footer">
+                                <button class="btn btn-warning" type="button" data-bs-dismiss="modal">Cancel</button>
+                                <button class="btn btn-success" type="submit">Save User</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        }
+        </tbody>
+    </table>
+</section>
+
+<div class="modal fade" id="addUserModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <form asp-action="Create" method="post" class="modal-form">
+                <div class="modal-header">
+                    <h2 class="modal-title fs-5">Add User</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-md-6"><label class="form-label">Full Name</label><input name="FullName" class="form-control" required/></div>
+                        <div class="col-md-6"><label class="form-label">Username</label><input name="UserName" class="form-control" required/></div>
+                        <div class="col-md-6"><label class="form-label">Email Address</label><input name="Email" type="email" class="form-control"/></div>
+                        <div class="col-md-6"><label class="form-label">Password</label><input name="Password" type="password" class="form-control" required/></div>
+                        <div class="col-md-4"><label class="form-label">Role</label><select name="Role" class="form-select" required>@foreach (var role in roles) { <option value="@role.Name">@role.Name</option> }</select></div>
+                        <div class="col-md-2 d-flex align-items-end"><div class="form-check"><input name="IsActive" value="true" type="checkbox" class="form-check-input" checked/><label class="form-check-label">Active</label></div></div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-warning" type="button" data-bs-dismiss="modal">Cancel</button>
+                    <button class="btn btn-success" type="submit">Create User</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

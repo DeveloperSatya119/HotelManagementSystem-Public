@@ -1,0 +1,431 @@
+@model IReadOnlyList<HotelManagementSystem.Domain.Entities.Booking>
+@using System.Globalization
+
+@{
+    ViewData["Title"] = "Bookings";
+    var customers = (IReadOnlyList<HotelManagementSystem.Domain.Entities.Customer>)ViewBag.Customers;
+    var rooms = (IReadOnlyList<HotelManagementSystem.Domain.Entities.Room>)ViewBag.Rooms;
+    var canEdit = (bool)ViewBag.CanEdit;
+    var canUpdate = (bool)ViewBag.CanUpdate;
+    var nextBookingCode = (string?)ViewBag.NextBookingCode ?? $"PR{DateTime.Now:ddMMyy}00001";
+    var minimumCheckInAt = DateTime.Today.ToString("yyyy-MM-ddTHH:mm");
+}
+
+<style>
+    .customer-picker-modal {
+        z-index: 2090 !important;
+    }
+</style>
+
+<div class="page-heading">
+    <div>
+        @* <h1>Bookings</h1> *@
+        @* <p>Reservations, cancellations, and booking history</p> *@
+    </div>
+    <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#newBookingModal">New Booking</button>
+</div>
+
+<div class="modal fade customer-picker-modal" id="customerPickerModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h2 class="modal-title fs-5">Select Customer</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input class="form-control mb-3" id="customerPickerSearch" placeholder="Search customer by name, phone, or ID"/>
+                <table class="table align-middle" id="customerPickerTable">
+                    <thead>
+                    <tr><th>Name</th><th>Phone</th><th>ID Proof</th><th class="table-actions">Actions</th></tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var customer in customers)
+                    {
+                        <tr>
+                            <td>@customer.FullName</td>
+                            <td>@customer.PhoneNumber</td>
+                            <td>@customer.IdProofType @customer.IdProofNumber</td>
+                            <td class="table-actions">
+                                <button type="button"
+                                        class="btn btn-sm btn-success select-booking-customer"
+                                        data-customer-id="@customer.Id"
+                                        data-customer-name="@customer.FullName"
+                                        data-customer-phone="@customer.PhoneNumber"
+                                        data-customer-address="@customer.Address"
+                                        data-customer-age="@customer.Age"
+                                        data-customer-id-type="@customer.IdProofType"
+                                        data-customer-id-number="@customer.IdProofNumber">
+                                    Select
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-warning" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<section class="content-panel">
+    <form method="get" class="row g-2 mb-3">
+        <div class="col-md-5">
+            <input name="q" value="@ViewBag.Query" class="form-control" placeholder="Search customer or room"/>
+        </div>
+        <div class="col-md-4">
+            <select name="status" class="form-select">
+                <option value="">All statuses</option>
+                @foreach (var status in Enum.GetNames<HotelManagementSystem.Domain.Enums.BookingStatus>())
+                {
+                    <option value="@status" selected="@(status == (string?)ViewBag.Status)">@status</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-3">
+            <button class="btn btn-primary w-100" type="submit">Filter</button>
+        </div>
+    </form>
+    <table class="table align-middle">
+        <thead>
+        <tr>
+            <th>Primary Guest</th>
+            <th>Guests</th>
+            <th>Room No</th>
+            <th>Dates</th>
+            <th>Advance</th>
+            <th>Status</th><th class="table-actions">Actions</th>
+        </tr>
+        </thead>
+        <tbody>
+        @foreach (var booking in Model)
+        {
+            <tr>
+                <td>@booking.Customer?.FullName</td>
+                <td>@booking.Guests.Count</td>
+                <td>@booking.Room?.RoomNumber</td>
+                <td>@booking.CheckInDate to @booking.CheckOutDate</td>
+                <td>@booking.AdvanceAmount.ToString("C")</td>
+                <td><span class="status-pill">@booking.Status</span></td>
+                <td class="table-actions">
+                    <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#bookingDetailsModal-@booking.Id">View</button>
+                    @if (booking.Status == HotelManagementSystem.Domain.Enums.BookingStatus.Reserved && canEdit)
+                    {
+                        <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#editBookingModal-@booking.Id">Edit</button>
+                    }
+                    @if (booking.Status == HotelManagementSystem.Domain.Enums.BookingStatus.Reserved)
+                    {
+                        <form asp-action="Cancel" asp-route-id="@booking.Id" method="post" class="d-inline">
+                            <button class="btn btn-sm btn-warning" type="submit">Cancel</button>
+                        </form>
+                    }
+                </td>
+            </tr>
+            <div class="modal fade" id="bookingDetailsModal-@booking.Id" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+                    <div class="modal-content">
+                        <div class="modal-header bg-primary text-white">
+                            <h2 class="modal-title fs-5">View Booking</h2>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body">
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="form-label">Booking ID</label>
+                                    <input class="form-control" value="@($"PR{booking.CreatedAt:ddMMyy}{booking.Id:D5}")" readonly />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Advance Amount</label>
+                                    <input class="form-control" value="@booking.AdvanceAmount.ToString("F2")" readonly />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Room</label>
+                                    <input class="form-control" value="@($"{booking.Room?.RoomNumber} - {booking.Room?.RoomType?.Name}")" readonly />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Room Rate</label>
+                                    <input class="form-control" value="@((booking.Room?.RatePerNight ?? 0m).ToString("F2"))" readonly />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Check-In Date Time</label>
+                                    <input class="form-control" value="@booking.CheckInDate.ToDateTime(new TimeOnly(12, 0)).ToString("yyyy-MM-dd HH:mm")" readonly />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Check-Out Date Time</label>
+                                    <input class="form-control" value="@booking.CheckOutDate.ToDateTime(new TimeOnly(11, 0)).ToString("yyyy-MM-dd HH:mm")" readonly />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Status</label>
+                                    <input class="form-control" value="@booking.Status" readonly />
+                                </div>
+                            </div>
+                            <hr />
+                            <h3 class="fs-6 mb-2">Guests / Customers</h3>
+                            <div class="vstack gap-2">
+                                @foreach (var guest in booking.Guests.OrderByDescending(item => item.IsPrimary))
+                                {
+                                    <div class="guest-row border rounded p-2">
+                                        <div class="row g-2">
+                                            <div class="col-md-6">
+                                                <label class="form-label">Customer Name</label>
+                                                <input class="form-control" value="@guest.Customer?.FullName" readonly />
+                                            </div>
+                                            <div class="col-md-6">
+                                                <label class="form-label">Relationship</label>
+                                                <input class="form-control" value="@(guest.IsPrimary ? "Self" : guest.RelationshipToPrimary ?? "Guest")" readonly />
+                                            </div>
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button class="btn btn-warning" type="button" data-bs-dismiss="modal">Close</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            @if (booking.Status == HotelManagementSystem.Domain.Enums.BookingStatus.Reserved && canEdit)
+            {
+                <div class="modal fade" id="editBookingModal-@booking.Id" tabindex="-1" aria-hidden="true">
+                    <div class="modal-dialog modal-lg modal-dialog-centered">
+                        <div class="modal-content">
+                            <form asp-action="Edit" asp-route-id="@booking.Id" method="post">
+                                <div class="modal-header bg-warning">
+                                    <h2 class="modal-title fs-5">Edit Booking</h2>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                </div>
+                                <div class="modal-body">
+                                    <input name="Id" value="@booking.Id" type="hidden"/>
+                                    <div class="row g-3">
+                                        <div class="col-md-6">
+                                            <label class="form-label">Customer</label>
+                                            <input name="CustomerId" value="@booking.CustomerId" type="hidden" />
+                                            <input class="form-control" value="@booking.Customer?.FullName" readonly />
+                                        </div>
+                                        <div class="col-md-6"><label class="form-label">Room</label><select name="RoomId" class="form-select" required>@foreach (var room in rooms) { <option value="@room.Id" selected="@(room.Id == booking.RoomId)">@room.RoomNumber - @room.RoomType?.Name</option> }</select></div>
+                                        <div class="col-md-4"><label class="form-label">Check-In</label><input name="CheckInDate" value="@booking.CheckInDate.ToString("yyyy-MM-dd")" type="date" class="form-control" required/></div>
+                                        <div class="col-md-4"><label class="form-label">Check-Out</label><input name="CheckOutDate" value="@booking.CheckOutDate.ToString("yyyy-MM-dd")" type="date" class="form-control" required/></div>
+                                        <div class="col-md-4"><label class="form-label">Advance</label><input name="AdvanceAmount" value="@booking.AdvanceAmount" class="form-control" required/></div>
+                                    </div>
+                                </div>
+                                <div class="modal-footer">
+                                    <button class="btn btn-warning" type="button" data-bs-dismiss="modal">Cancel</button>
+                                    @if (canUpdate)
+                                    {
+                                        <button class="btn btn-success" type="submit">Save Booking</button>
+                                    }
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            }
+        }
+        </tbody>
+    </table>
+</section>
+
+<div class="modal fade" id="newBookingModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <form asp-action="Create" method="post">
+                <div class="modal-header bg-success text-white">
+                    <h2 class="modal-title fs-5">New Booking</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Booking ID</label>
+                            <input class="form-control" value="@nextBookingCode" readonly />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Advance Amount</label>
+                            <input name="AdvanceAmount" value="0" class="form-control" required/>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Room</label>
+                            <select name="RoomId" class="form-select" required id="newBookingRoomId">
+                                @foreach (var room in rooms)
+                                {
+                                    <option value="@room.Id" data-rate="@room.RatePerNight.ToString(CultureInfo.InvariantCulture)">@room.RoomNumber - @room.RoomType?.Name</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Room Rate</label>
+                            <input id="newBookingRoomRate" class="form-control" readonly />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Check-In Date Time</label>
+                            <input name="CheckInDateTime" id="newBookingCheckInAt" value="@DateTime.Now.ToString("yyyy-MM-ddTHH:mm")" min="@minimumCheckInAt" type="datetime-local" class="form-control" required/>
+                            <input name="CheckInDate" id="newBookingCheckInDate" value="@DateOnly.FromDateTime(DateTime.Now).ToString("yyyy-MM-dd")" type="hidden"/>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Check-Out Date Time</label>
+                            <input name="CheckOutDateTime" id="newBookingCheckOutAt" value="@DateTime.Now.AddDays(1).ToString("yyyy-MM-ddTHH:mm")" type="datetime-local" class="form-control" required/>
+                            <input name="CheckOutDate" id="newBookingCheckOutDate" value="@DateOnly.FromDateTime(DateTime.Now.AddDays(1)).ToString("yyyy-MM-dd")" type="hidden"/>
+                        </div>
+                    </div>
+                    <hr/>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h3 class="fs-6 mb-0">Guests / Customers</h3>
+                        <button class="btn btn-success btn-sm" type="button" id="addGuestRow">Add Guest</button>
+                    </div>
+                    <div id="guestRows" class="vstack gap-2">
+                        <div class="guest-row border rounded p-2">
+                            <div class="row g-2">
+                                <div class="col-md-6">
+                                    <label class="form-label">Customer Name</label>
+                                    <div class="input-group">
+                                        <input class="form-control guest-customer-name" placeholder="Select customer" readonly required data-bs-toggle="modal" data-bs-target="#customerPickerModal"/>
+                                        <button class="btn btn-primary pick-customer-btn" type="button" data-bs-toggle="modal" data-bs-target="#customerPickerModal">Select</button>
+                                    </div>
+                                    <input name="Guests[0].ExistingCustomerId" class="guest-customer-id" type="hidden"/>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Relationship</label>
+                                    <select name="Guests[0].RelationshipToPrimary" class="form-select" required>
+                                        <option value="">Select relationship</option>
+                                        <option value="Self" selected>Self</option>
+                                        <option value="Spouse">Spouse</option>
+                                        <option value="Child">Child</option>
+                                        <option value="Parent">Parent</option>
+                                        <option value="Sibling">Sibling</option>
+                                        <option value="Friend">Friend</option>
+                                        <option value="Colleague">Colleague</option>
+                                        <option value="Other">Other</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-warning" type="button" data-bs-dismiss="modal">Cancel</button>
+                    <button class="btn btn-success" type="submit">Create Booking</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (() => {
+            let activeGuestRow = null;
+            let reopenNewBookingModal = false;
+            const picker = document.getElementById('customerPickerModal');
+            const pickerModal = picker ? bootstrap.Modal.getOrCreateInstance(picker) : null;
+            const newBookingModalElement = document.getElementById('newBookingModal');
+            const newBookingModal = newBookingModalElement ? bootstrap.Modal.getOrCreateInstance(newBookingModalElement) : null;
+            const search = document.getElementById('customerPickerSearch');
+            const roomSelect = document.getElementById('newBookingRoomId');
+            const roomRate = document.getElementById('newBookingRoomRate');
+            const checkInAt = document.getElementById('newBookingCheckInAt');
+            const checkOutAt = document.getElementById('newBookingCheckOutAt');
+            const checkInDate = document.getElementById('newBookingCheckInDate');
+            const checkOutDate = document.getElementById('newBookingCheckOutDate');
+
+            function resetCustomerPicker() {
+                if (search) {
+                    search.value = '';
+                }
+
+                document.querySelectorAll('#customerPickerTable tbody tr').forEach(row => {
+                    row.style.display = '';
+                });
+            }
+
+            function syncRoomRate() {
+                if (!roomSelect || !roomRate) {
+                    return;
+                }
+
+                const selectedOption = roomSelect.options[roomSelect.selectedIndex];
+                const rate = selectedOption?.dataset.rate || '0';
+                roomRate.value = Number(rate).toFixed(2);
+            }
+
+            function syncDateOnlyValues() {
+                if (checkInAt && checkInDate && checkInAt.value.length >= 10) {
+                    checkInDate.value = checkInAt.value.substring(0, 10);
+                }
+
+                if (checkOutAt && checkOutDate && checkOutAt.value.length >= 10) {
+                    checkOutDate.value = checkOutAt.value.substring(0, 10);
+                }
+            }
+
+            function validateCheckInDateTime() {
+                if (!checkInAt) {
+                    return;
+                }
+
+                const minimumValue = checkInAt.getAttribute('min');
+                checkInAt.setCustomValidity(checkInAt.value && minimumValue && checkInAt.value < minimumValue
+                    ? 'Check-in date time cannot be earlier than today.'
+                    : '');
+            }
+
+            document.addEventListener('click', event => {
+                const pickerTrigger = event.target.closest('.pick-customer-btn, .guest-customer-name');
+                if (pickerTrigger) {
+                    activeGuestRow = pickerTrigger.closest('.guest-row');
+                    reopenNewBookingModal = pickerTrigger.closest('#newBookingModal') !== null;
+                    resetCustomerPicker();
+                    return;
+                }
+
+                const selected = event.target.closest('.select-booking-customer');
+                if (!selected || !activeGuestRow) {
+                    return;
+                }
+
+                activeGuestRow.querySelector('.guest-customer-id').value = selected.dataset.customerId || '';
+                activeGuestRow.querySelector('.guest-customer-name').value = selected.dataset.customerName || '';
+
+                activeGuestRow.querySelectorAll('.is-invalid').forEach(field => {
+                    field.classList.remove('is-invalid');
+                    field.removeAttribute('aria-invalid');
+                });
+
+                activeGuestRow = null;
+                pickerModal?.hide();
+            });
+
+            picker?.addEventListener('hidden.bs.modal', () => {
+                if (reopenNewBookingModal) {
+                    newBookingModal?.show();
+                }
+
+                reopenNewBookingModal = false;
+            });
+
+            picker?.addEventListener('shown.bs.modal', () => {
+                resetCustomerPicker();
+                search?.focus();
+            });
+
+            search?.addEventListener('input', () => {
+                const term = search.value.trim().toLowerCase();
+                document.querySelectorAll('#customerPickerTable tbody tr').forEach(row => {
+                    row.style.display = row.textContent.toLowerCase().includes(term) ? '' : 'none';
+                });
+            });
+
+            roomSelect?.addEventListener('change', syncRoomRate);
+            checkInAt?.addEventListener('change', () => {
+                syncDateOnlyValues();
+                validateCheckInDateTime();
+            });
+            checkOutAt?.addEventListener('change', syncDateOnlyValues);
+            syncRoomRate();
+            syncDateOnlyValues();
+            validateCheckInDateTime();
+        })();
+    </script>
+}

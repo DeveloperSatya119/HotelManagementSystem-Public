@@ -1,0 +1,44 @@
+@model IReadOnlyList<HotelManagementSystem.Domain.Entities.BusinessDay>
+
+@{
+    ViewData["Title"] = "SOD / COD";
+    var openDay = (HotelManagementSystem.Domain.Entities.BusinessDay?)ViewBag.OpenDay;
+}
+
+<div class="page-heading">
+    <div>
+        <h1>SOD / COD</h1>
+        <p>Start and close daily hotel operations</p>
+    </div>
+    @if (openDay is null)
+    {
+        <form asp-action="StartDay" method="post">
+            <button class="btn btn-primary" type="submit">Start Day</button>
+        </form>
+    }
+    else
+    {
+        <form asp-action="CloseDay" asp-route-id="@openDay.Id" method="post">
+            <button class="btn btn-warning" type="submit">Close Day</button>
+        </form>
+    }
+</div>
+
+<section class="content-panel">
+    <table class="table align-middle app-data-table">
+        <thead><tr><th>Date</th><th>Started</th><th>Started By</th><th>Closed</th><th>Closed By</th><th>Status</th></tr></thead>
+        <tbody>
+        @foreach (var day in Model)
+        {
+            <tr>
+                <td>@day.BusinessDate</td>
+                <td>@day.StartedAt.ToString("dd-MMM-yyyy HH:mm")</td>
+                <td>@day.StartedBy</td>
+                <td>@day.ClosedAt?.ToString("dd-MMM-yyyy HH:mm")</td>
+                <td>@day.ClosedBy</td>
+                <td><span class="status-pill">@(day.IsClosed ? "Closed" : "Open")</span></td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</section>

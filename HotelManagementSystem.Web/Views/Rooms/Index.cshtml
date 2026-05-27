@@ -1,0 +1,159 @@
+@model IReadOnlyList<HotelManagementSystem.Domain.Entities.Room>
+
+@{
+    ViewData["Title"] = "Rooms";
+    var roomTypes = (IReadOnlyList<HotelManagementSystem.Domain.Entities.RoomType>)ViewBag.RoomTypes;
+    var bedTypes = (IReadOnlyList<HotelManagementSystem.Domain.Entities.BedType>)ViewBag.BedTypes;
+    var canEdit = (bool)ViewBag.CanEdit;
+    var canUpdate = (bool)ViewBag.CanUpdate;
+    var canDelete = (bool)ViewBag.CanDelete;
+}
+
+<div class="page-heading">
+    <div>
+        @* <h1>Rooms</h1> *@
+        @* <p>Room availability, pricing, and current status</p> *@
+    </div>
+    <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#addRoomModal">Add Room</button>
+</div>
+
+<section class="content-panel">
+    <form method="get" class="row g-2 mb-3">
+        <div class="col-md-5">
+            <input name="q" value="@ViewBag.Query" class="form-control" placeholder="Search room or type"/>
+        </div>
+        <div class="col-md-4">
+            <select name="status" class="form-select">
+                <option value="">All statuses</option>
+                @foreach (var status in Enum.GetNames<HotelManagementSystem.Domain.Enums.RoomStatus>())
+                {
+                    <option value="@status" selected="@(status == (string?)ViewBag.Status)">@status</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-3">
+            <button class="btn btn-primary w-100" type="submit">Filter</button>
+        </div>
+    </form>
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead>
+            <tr>
+                <th>Room No.</th>
+                <th>Room Type</th>
+                <th>Floor No</th>
+                <th>Occupancy</th>
+                <th>Bed Type</th>
+                <th>Price</th>
+                <th>Status</th>
+                <th class="table-actions">Actions</th>
+            </tr>
+            </thead>
+            <tbody>
+            @foreach (var room in Model)
+            {
+                <tr>
+                    <td>@room.RoomNumber</td>
+                    <td>@room.RoomType?.Name</td>
+                    <td>@room.Floor</td>
+                    <td>@room.MaxOccupancy</td>
+                    <td>@(string.IsNullOrWhiteSpace(room.BedType) ? "-" : room.BedType)</td>
+                    <td>@room.RatePerNight.ToString("C")</td>
+                    <td><span class="status-pill">@room.Status</span></td>
+                    <td class="table-actions">
+                        @if (canEdit)
+                        {
+                            <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#editRoomModal-@room.Id">Edit</button>
+                        }
+                        @if (canDelete)
+                        {
+                            <form asp-action="Delete" asp-route-id="@room.Id" method="post" class="d-inline">
+                                <button class="btn btn-sm btn-warning" type="submit">Delete</button>
+                            </form>
+                        }
+                    </td>
+                </tr>
+                @if (canEdit)
+                {
+                <div class="modal fade" id="editRoomModal-@room.Id" tabindex="-1" aria-hidden="true">
+                    <div class="modal-dialog modal-xl modal-dialog-centered">
+                        <div class="modal-content">
+                            <form asp-action="Edit" asp-route-id="@room.Id" method="post">
+                                <div class="modal-header bg-primary text-white">
+                                    <h2 class="modal-title fs-5">Edit Room @room.RoomNumber</h2>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                </div>
+                                <div class="modal-body">
+                                    <input name="Id" value="@room.Id" type="hidden"/>
+                                    <div class="row g-3">
+                                        <div class="col-md-6"><label class="form-label">Room Number</label><input name="RoomNumber" value="@room.RoomNumber" class="form-control" required/></div>
+                                        <div class="col-md-6"><label class="form-label">Room Type</label><select name="RoomTypeId" class="form-select" required>@foreach (var roomType in roomTypes) { <option value="@roomType.Id" selected="@(roomType.Id == room.RoomTypeId)">@roomType.Name</option> }</select></div>
+                                        <div class="col-md-4"><label class="form-label">Floor</label><input name="Floor" value="@room.Floor" class="form-control" required/></div>
+                                        <div class="col-md-4"><label class="form-label">Rate</label><input name="RatePerNight" value="@room.RatePerNight" class="form-control" required/></div>
+                                        <div class="col-md-4"><label class="form-label">Status</label><select name="Status" class="form-select" required>@foreach (var statusName in Enum.GetNames<HotelManagementSystem.Domain.Enums.RoomStatus>()) { <option value="@statusName" selected="@(statusName == room.Status.ToString())">@statusName</option> }</select></div>
+                                        <div class="col-md-4"><label class="form-label">Max Occupancy</label><input name="MaxOccupancy" value="@room.MaxOccupancy" type="number" min="1" max="20" class="form-control" required/></div>
+                                        <div class="col-md-4">
+                                            <label class="form-label">Bed Type</label>
+                                            <select name="BedType" class="form-select">
+                                                <option value="">Select</option>
+                                                @if (!string.IsNullOrWhiteSpace(room.BedType) && !bedTypes.Any(item => string.Equals(item.Name, room.BedType, StringComparison.OrdinalIgnoreCase)))
+                                                {
+                                                    <option value="@room.BedType" selected>@room.BedType</option>
+                                                }
+                                                @foreach (var bedType in bedTypes)
+                                                {
+                                                    <option value="@bedType.Name" selected="@(string.Equals(bedType.Name, room.BedType, StringComparison.OrdinalIgnoreCase))">@bedType.Name</option>
+                                                }
+                                            </select>
+                                        </div>
+                                        <div class="col-md-4"><label class="form-label">Door / Lock Code</label><input name="DoorLockCode" value="@room.DoorLockCode" class="form-control"/></div>
+                                        <div class="col-md-12"><label class="form-label">Description</label><textarea name="Description" class="form-control" rows="2">@room.Description</textarea></div>
+                                    </div>
+                                </div>
+                                <div class="modal-footer">
+                                    <button class="btn btn-warning" type="button" data-bs-dismiss="modal">Cancel</button>
+                                    @if (canUpdate)
+                                    {
+                                        <button class="btn btn-success" type="submit">Save Room</button>
+                                    }
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                }
+            }
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<div class="modal fade" id="addRoomModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content">
+            <form asp-action="Create" method="post">
+                <div class="modal-header bg-success text-white">
+                    <h2 class="modal-title fs-5">Add Room</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-md-6"><label class="form-label">Room Number</label><input name="RoomNumber" class="form-control" required/></div>
+                        <div class="col-md-6"><label class="form-label">Room Type</label><select name="RoomTypeId" class="form-select" required>@foreach (var roomType in roomTypes) { <option value="@roomType.Id">@roomType.Name</option> }</select></div>
+                        <div class="col-md-4"><label class="form-label">Floor</label><input name="Floor" class="form-control" value="1" required/></div>
+                        <div class="col-md-4"><label class="form-label">Rate</label><input name="RatePerNight" class="form-control" required/></div>
+                        <div class="col-md-4"><label class="form-label">Status</label><select name="Status" class="form-select" required>@foreach (var statusName in Enum.GetNames<HotelManagementSystem.Domain.Enums.RoomStatus>()) { <option value="@statusName">@statusName</option> }</select></div>
+                        <div class="col-md-4"><label class="form-label">Max Occupancy</label><input name="MaxOccupancy" value="2" type="number" min="1" max="20" class="form-control" required/></div>
+                        <div class="col-md-4"><label class="form-label">Bed Type</label><select name="BedType" class="form-select"><option value="">Select</option>@foreach (var bedType in bedTypes) { <option value="@bedType.Name">@bedType.Name</option> }</select></div>
+                        <div class="col-md-4"><label class="form-label">Door / Lock Code</label><input name="DoorLockCode" class="form-control"/></div>
+                        <div class="col-md-12"><label class="form-label">Description</label><textarea name="Description" class="form-control" rows="2"></textarea></div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-warning" type="button" data-bs-dismiss="modal">Cancel</button>
+                    <button class="btn btn-success" type="submit">Create Room</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

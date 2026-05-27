@@ -1,0 +1,59 @@
+@model IReadOnlyList<HotelManagementSystem.Domain.Entities.Customer>
+
+@{
+    ViewData["Title"] = "Customers Report";
+    var guestTypes = (IReadOnlyList<string>)ViewBag.GuestTypes;
+}
+
+@* <div class="page-heading"> *@
+@*     <div><h1>Customers Report</h1></div> *@
+@* </div> *@
+
+<section class="content-panel">
+    <form method="get" class="row g-2 mb-3">
+        <div class="col-md-4">
+            <input name="q" class="form-control" placeholder="Search name, phone, email" value="@ViewBag.Query" />
+        </div>
+        <div class="col-md-3">
+            <select name="guestType" class="form-select">
+                <option value="">All guest types</option>
+                @foreach (var item in guestTypes)
+                {
+                    <option value="@item" selected="@(item == (string?)ViewBag.GuestType)">@item</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-2">
+            <button class="btn btn-primary w-100" type="submit">Filter</button>
+        </div>
+        <div class="col-md-3">
+            <a class="btn btn-success w-100"
+               asp-action="CustomersReport"
+               asp-route-q="@ViewBag.Query"
+               asp-route-guestType="@ViewBag.GuestType"
+               asp-route-export="true">Export Excel</a>
+        </div>
+    </form>
+
+    <table class="table align-middle">
+        <thead><tr><th>Full Name</th><th>Phone</th><th>Email</th><th>Guest Type</th><th>ID Type</th><th>ID Number</th><th>Address</th></tr></thead>
+        <tbody>
+        @if (Model.Count == 0)
+        {
+            <tr><td colspan="7" class="text-center text-muted">No customer records found.</td></tr>
+        }
+        @foreach (var customer in Model)
+        {
+            <tr>
+                <td>@customer.FullName</td>
+                <td>@customer.PhoneNumber</td>
+                <td>@customer.Email</td>
+                <td>@customer.GuestType</td>
+                <td>@customer.IdProofType</td>
+                <td>@customer.IdProofNumber</td>
+                <td>@customer.Address</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</section>

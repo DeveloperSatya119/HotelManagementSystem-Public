@@ -1,0 +1,30 @@
+@model IReadOnlyList<HotelManagementSystem.Domain.Entities.AuditLog>
+
+@{
+    ViewData["Title"] = "Audit Logs";
+}
+<section class="content-panel">
+    <form method="get" class="row g-2 mb-3">
+        <div class="col-md-9">
+            <input name="q" value="@ViewBag.Query" class="form-control" placeholder="Search action, entity, or user"/>
+        </div>
+        <div class="col-md-3">
+            <button class="btn btn-primary w-100" type="submit">Search</button>
+        </div>
+    </form>
+    <table class="table">
+        <thead><tr><th>Time</th><th>Action</th><th>Entity</th><th>Entity ID</th><th>User</th></tr></thead>
+        <tbody>
+        @foreach (var log in Model)
+        {
+            <tr>
+                <td>@log.CreatedAt.ToLocalTime().ToString("dd-MMM-yyyy HH:mm")</td>
+                <td>@log.Action</td>
+                <td>@log.EntityName</td>
+                <td>@log.EntityId</td>
+                <td>@log.UserName</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</section>

@@ -1,0 +1,62 @@
+@model IReadOnlyList<HotelManagementSystem.Domain.Entities.Booking>
+
+@{
+    ViewData["Title"] = "Check-In";
+    var declarationUrl = TempData["DeclarationUrl"] as string;
+}
+
+<div class="page-heading">
+    <div>
+        @* <h1>Check-In</h1> *@
+        @* <p>Reserved bookings ready to start stay</p> *@
+    </div>
+</div>
+
+<section class="content-panel">
+    <table class="table align-middle">
+        <thead><tr><th>Customer Name</th><th>Room No</th><th>Check-In DateTime</th><th>Check-Out DateTime</th><th class="table-actions">Actions</th></tr></thead>
+        <tbody>
+        @foreach (var booking in Model)
+        {
+            <tr>
+                <td>@booking.Customer?.FullName</td>
+                <td>@booking.Room?.RoomNumber</td>
+                <td>@booking.CheckInDate</td>
+                <td>@booking.CheckOutDate</td>
+                <td class="table-actions">
+                    <button class="btn btn-sm btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#checkInPrintModal-@booking.Id">Check In</button>
+                </td>
+            </tr>
+
+            <div class="modal fade" id="checkInPrintModal-@booking.Id" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered">
+                    <div class="modal-content">
+                        <form asp-action="CheckIn" asp-route-id="@booking.Id" method="post">
+                            <div class="modal-header bg-primary text-white">
+                                <h2 class="modal-title fs-5">Check In @booking.Customer?.FullName</h2>
+                                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body">
+                                <p class="mb-0">Do you want to Print customer Declaration?</p>
+                            </div>
+                            <div class="modal-footer">
+                                <button class="btn btn-warning" type="submit" name="printDeclaration" value="false">No</button>
+                                <button class="btn btn-success" type="submit" name="printDeclaration" value="true">Yes</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        }
+        </tbody>
+    </table>
+</section>
+
+@if (!string.IsNullOrWhiteSpace(declarationUrl))
+{
+    <script>
+        window.addEventListener('load', () => {
+            window.open('@declarationUrl', '_blank', 'noopener');
+        });
+    </script>
+}

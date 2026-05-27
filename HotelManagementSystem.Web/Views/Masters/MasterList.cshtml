@@ -1,0 +1,176 @@
+@model HotelManagementSystem.Web.ViewModels.MasterListViewModel
+
+@{
+    ViewData["Title"] = Model.Title;
+}
+
+<div class="page-heading">
+    <div></div>
+    <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#addMasterItemModal">Add</button>
+</div>
+
+<section class="content-panel">
+    <form method="get" class="row g-2 mb-3 justify-content-end align-items-center">
+        <div class="col-md-4 col-lg-3">
+            <input name="q" value="@Model.Query" class="form-control form-control-sm" placeholder="Search @Model.Title"/>
+        </div>
+        <div class="col-auto">
+            <button class="btn btn-primary btn-sm" type="submit">Search</button>
+        </div>
+    </form>
+
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead class="table-secondary">
+            <tr>
+                <th>Name</th>
+                @if (Model.ShowDescription)
+                {
+                    <th>Description</th>
+                }
+                @if (Model.ShowBaseRate)
+                {
+                    <th>Base Rate</th>
+                }
+                @if (Model.ShowTaxFields)
+                {
+                    <th>Type</th>
+                    <th>Value</th>
+                }
+                <th class="table-actions">Actions</th>
+            </tr>
+            </thead>
+            <tbody>
+            @foreach (var item in Model.Items)
+            {
+                <tr>
+                    <td>@item.Name</td>
+                    @if (Model.ShowDescription)
+                    {
+                        <td>@(string.IsNullOrWhiteSpace(item.Description) ? "-" : item.Description)</td>
+                    }
+                    @if (Model.ShowBaseRate)
+                    {
+                        <td>@((item.BaseRate ?? 0).ToString("C"))</td>
+                    }
+                    @if (Model.ShowTaxFields)
+                    {
+                        <td>@(item.ValueType ?? "Percent")</td>
+                        <td>@((item.Value ?? 0).ToString("N2"))@(item.ValueType == "Percent" ? "%" : "")</td>
+                    }
+                    <td class="table-actions">
+                        <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#editMasterItemModal-@item.Id">Edit</button>
+                        <form asp-action="@Model.DeleteAction" method="post" class="d-inline">
+                            <input type="hidden" name="id" value="@item.Id"/>
+                            <button class="btn btn-sm btn-warning" type="submit">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+
+                <div class="modal fade" id="editMasterItemModal-@item.Id" tabindex="-1" aria-hidden="true">
+                    <div class="modal-dialog modal-dialog-centered">
+                        <div class="modal-content">
+                            <form asp-action="@Model.EditAction" method="post">
+                                <div class="modal-header bg-primary text-white">
+                                    <h2 class="modal-title fs-5">Edit @Model.Title</h2>
+                                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                                </div>
+                                <div class="modal-body">
+                                    <input type="hidden" name="id" value="@item.Id"/>
+                                    <div class="mb-3">
+                                        <label class="form-label">Name</label>
+                                        <input name="name" value="@item.Name" class="form-control" maxlength="80" required/>
+                                    </div>
+                                    @if (Model.ShowDescription)
+                                    {
+                                        <div class="mb-3">
+                                            <label class="form-label">Description</label>
+                                            <textarea name="description" class="form-control" rows="2">@item.Description</textarea>
+                                        </div>
+                                    }
+                                    @if (Model.ShowBaseRate)
+                                    {
+                                        <div class="mb-3">
+                                            <label class="form-label">Base Rate</label>
+                                            <input name="baseRate" value="@item.BaseRate" class="form-control" type="number" min="0" step="0.01"/>
+                                        </div>
+                                    }
+                                    @if (Model.ShowTaxFields)
+                                    {
+                                        <div class="mb-3">
+                                            <label class="form-label">Type</label>
+                                            <select name="valueType" class="form-select">
+                                                <option value="Percent" selected="@(item.ValueType == "Percent" ? "selected" : null)">%</option>
+                                                <option value="INR" selected="@(item.ValueType == "INR" ? "selected" : null)">INR</option>
+                                            </select>
+                                        </div>
+                                        <div class="mb-3">
+                                            <label class="form-label">Value</label>
+                                            <input name="value" value="@item.Value" class="form-control" type="number" min="0" step="0.01"/>
+                                        </div>
+                                    }
+                                </div>
+                                <div class="modal-footer">
+                                    <button class="btn btn-warning" type="button" data-bs-dismiss="modal">Cancel</button>
+                                    <button class="btn btn-success" type="submit">Save</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            }
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<div class="modal fade" id="addMasterItemModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form asp-action="@Model.CreateAction" method="post">
+                <div class="modal-header bg-success text-white">
+                    <h2 class="modal-title fs-5">Add @Model.Title</h2>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Name</label>
+                        <input name="name" class="form-control" maxlength="80" required/>
+                    </div>
+                    @if (Model.ShowDescription)
+                    {
+                        <div class="mb-3">
+                            <label class="form-label">Description</label>
+                            <textarea name="description" class="form-control" rows="2"></textarea>
+                        </div>
+                    }
+                    @if (Model.ShowBaseRate)
+                    {
+                        <div class="mb-3">
+                            <label class="form-label">Base Rate</label>
+                            <input name="baseRate" class="form-control" type="number" min="0" step="0.01" value="0"/>
+                        </div>
+                    }
+                    @if (Model.ShowTaxFields)
+                    {
+                        <div class="mb-3">
+                            <label class="form-label">Type</label>
+                            <select name="valueType" class="form-select">
+                                <option value="Percent" selected>%</option>
+                                <option value="INR">INR</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Value</label>
+                            <input name="value" class="form-control" type="number" min="0" step="0.01" value="0"/>
+                        </div>
+                    }
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-warning" type="button" data-bs-dismiss="modal">Cancel</button>
+                    <button class="btn btn-success" type="submit">Create</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

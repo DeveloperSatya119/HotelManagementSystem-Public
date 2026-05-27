@@ -1,0 +1,261 @@
+@using HotelManagementSystem.Domain.Entities
+@model HotelManagementSystem.Web.ViewModels.InventoryPageViewModel
+
+@{
+    var categories = (IReadOnlyList<InventoryCategory>?)ViewBag.Categories ?? [];
+    var items = (IReadOnlyList<InventoryItem>?)ViewBag.Items ?? [];
+    var suppliers = (IReadOnlyList<InventorySupplier>?)ViewBag.Suppliers ?? [];
+    var itemRecords = (IReadOnlyList<InventoryItem>?)ViewBag.ItemRecords ?? [];
+    var transactionRecords = (IReadOnlyList<InventoryTransaction>?)ViewBag.TransactionRecords ?? [];
+    var supplierRecords = (IReadOnlyList<InventorySupplier>?)ViewBag.SupplierRecords ?? [];
+    var purchaseOrderRecords = (IReadOnlyList<InventoryPurchaseOrder>?)ViewBag.PurchaseOrderRecords ?? [];
+    var newPurchaseOrder = new InventoryPurchaseOrder { ExpectedDate = DateTime.Today.AddDays(1), Status = "Open", ItemsCount = 1 };
+    var lowStockRows = (IReadOnlyList<HotelManagementSystem.Web.ViewModels.InventoryStockRowViewModel>?)ViewBag.LowStockRows ?? [];
+    var stockRows = (IReadOnlyList<HotelManagementSystem.Web.ViewModels.InventoryStockRowViewModel>?)ViewBag.StockRows ?? [];
+    var returnAction = Model.PageKey == "Outward" ? "Outward" : "Inward";
+    var canEditInventory = (bool?)ViewBag.CanEditInventory ?? true;
+    var canUpdateInventory = (bool?)ViewBag.CanUpdateInventory ?? true;
+    var canDeleteInventory = (bool?)ViewBag.CanDeleteInventory ?? true;
+}
+
+<div class="page-heading">
+    <div>
+        <h1>@Model.Title</h1>
+        <p>@Model.Subtitle</p>
+    </div>
+    <div class="d-flex gap-2">
+        @if (!string.IsNullOrWhiteSpace(Model.ExportAction))
+        {
+            <a class="btn btn-primary" asp-action="@Model.ExportAction">Export</a>
+        }
+        @if (canUpdateInventory && !string.IsNullOrWhiteSpace(Model.PrimaryActionModalId))
+        {
+            <button class="btn btn-success" type="button" data-bs-toggle="modal" data-bs-target="#@Model.PrimaryActionModalId">@Model.PrimaryAction</button>
+        }
+    </div>
+</div>
+
+<div class="row g-3 mb-3">
+    @foreach (var metric in Model.Metrics)
+    {
+        <div class="col-md-3">
+            <div class="metric-card @metric.ColorClass">
+                <span>@metric.Label</span>
+                <strong>@metric.Value</strong>
+            </div>
+        </div>
+    }
+</div>
+
+<section class="content-panel">
+    <form method="get" class="row g-2 mb-3 justify-content-end">
+        <div class="col-md-4">
+            <input name="q" value="@ViewBag.Query" class="form-control form-control-sm" placeholder="@Model.SearchPlaceholder"/>
+        </div>
+        <div class="col-md-auto">
+            <button class="btn btn-sm btn-primary" type="submit">Search</button>
+        </div>
+    </form>
+
+    <div class="table-responsive">
+        <table class="table table-hover align-middle app-data-table">
+            <thead class="table-secondary">
+            <tr>
+                @foreach (var header in Model.TableHeaders)
+                {
+                    <th>@header</th>
+                }
+                <th class="table-actions">Actions</th>
+            </tr>
+            </thead>
+            <tbody>
+            @if (!Model.Rows.Any())
+            {
+                <tr>
+                    <td colspan="@(Model.TableHeaders.Count + 1)" class="text-center text-muted py-4">No records found.</td>
+                </tr>
+            }
+            @foreach (var row in Model.Rows)
+            {
+                <tr>
+                    @foreach (var cell in row.Cells)
+                    {
+                        <td>@cell</td>
+                    }
+                    <td class="table-actions">
+                        @if (canEditInventory && !string.IsNullOrWhiteSpace(row.EditModalId))
+                        {
+                            <button class="btn btn-sm btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#@row.EditModalId">Edit</button>
+                        }
+                        @if (canDeleteInventory && !string.IsNullOrWhiteSpace(row.DeleteAction))
+                        {
+                            <form asp-action="@row.DeleteAction" method="post" class="d-inline">
+                                <input type="hidden" name="id" value="@row.Id"/>
+                                @if (row.DeleteAction == "DeleteTransaction")
+                                {
+                                    <input type="hidden" name="returnAction" value="@returnAction"/>
+                                }
+                                <button class="btn btn-sm btn-warning" type="submit" onclick="return confirm('Delete this inventory record?')">Delete</button>
+                            </form>
+                        }
+                        @if (Model.PageKey is "Dashboard" or "Stock" or "LowStock" or "Reports")
+                        {
+                            <button class="btn btn-sm btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#detailsModal-@row.Id">View</button>
+                        }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</section>
+
+@foreach (var row in Model.Rows.Where(row => Model.PageKey is "Dashboard" or "Stock" or "LowStock" or "Reports"))
+{
+    <div class="modal fade" id="detailsModal-@row.Id" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header bg-primary text-white">
+                    <h2 class="modal-title fs-5">@Model.Title Details</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <dl class="row mb-0">
+                        @for (var i = 0; i < Model.TableHeaders.Count; i++)
+                        {
+                            <dt class="col-sm-4">@Model.TableHeaders[i]</dt>
+                            <dd class="col-sm-8">@row.Cells[i]</dd>
+                        }
+                    </dl>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@if (Model.PageKey == "Items")
+{
+    <div class="modal fade" id="itemModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content">
+                <form asp-action="CreateItem" method="post">
+                    <div class="modal-header bg-primary text-white"><h2 class="modal-title fs-5">Add Item</h2><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                    <div class="modal-body"><partial name="_InventoryItemFields" model="new InventoryItem { IsActive = true }" view-data='new ViewDataDictionary(ViewData) { ["Categories"] = categories }'/></div>
+                    <div class="modal-footer"><button class="btn btn-warning" type="button" data-bs-dismiss="modal">Cancel</button>@if (canUpdateInventory) { <button class="btn btn-success" type="submit">Save</button> }</div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    @foreach (var item in itemRecords)
+    {
+        <div class="modal fade" id="EditItem-@item.Id" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-lg modal-dialog-centered">
+                <div class="modal-content">
+                    <form asp-action="EditItem" method="post">
+                        <input type="hidden" name="Id" value="@item.Id"/>
+                        <div class="modal-header bg-primary text-white"><h2 class="modal-title fs-5">Edit Item</h2><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                        <div class="modal-body"><partial name="_InventoryItemFields" model="item" view-data='new ViewDataDictionary(ViewData) { ["Categories"] = categories }'/></div>
+                        <div class="modal-footer"><button class="btn btn-warning" type="button" data-bs-dismiss="modal">Cancel</button>@if (canUpdateInventory) { <button class="btn btn-success" type="submit">Update</button> }</div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    }
+}
+
+@if (Model.PageKey is "Dashboard" or "Inward")
+{
+    <partial name="_InventoryTransactionModal" model="new InventoryTransaction { TransactionDate = DateTime.Today }" view-data='new ViewDataDictionary(ViewData) { ["ModalId"] = "stockInModal", ["Title"] = "New Stock In", ["Action"] = "CreateStockIn", ["Items"] = items, ["Suppliers"] = suppliers, ["ShowSupplier"] = true }'/>
+}
+
+@if (Model.PageKey == "Outward")
+{
+    <partial name="_InventoryTransactionModal" model="new InventoryTransaction { TransactionDate = DateTime.Today }" view-data='new ViewDataDictionary(ViewData) { ["ModalId"] = "stockOutModal", ["Title"] = "New Stock Out", ["Action"] = "CreateStockOut", ["Items"] = items, ["Suppliers"] = suppliers, ["ShowSupplier"] = false }'/>
+}
+
+@if (Model.PageKey is "Inward" or "Outward")
+{
+    @foreach (var transaction in transactionRecords)
+    {
+        <partial name="_InventoryTransactionModal" model="transaction" view-data='new ViewDataDictionary(ViewData) { ["ModalId"] = $"EditTransaction-{transaction.Id}", ["Title"] = "Edit Transaction", ["Action"] = "EditTransaction", ["Items"] = items, ["Suppliers"] = suppliers, ["ShowSupplier"] = Model.PageKey == "Inward", ["ReturnAction"] = returnAction }'/>
+    }
+}
+
+@if (Model.PageKey == "Suppliers")
+{
+    <partial name="_InventorySupplierModal" model="new InventorySupplier { IsActive = true }" view-data='new ViewDataDictionary(ViewData) { ["ModalId"] = "supplierModal", ["Title"] = "Add Supplier", ["Action"] = "CreateSupplier" }'/>
+    @foreach (var supplier in supplierRecords)
+    {
+        <partial name="_InventorySupplierModal" model="supplier" view-data='new ViewDataDictionary(ViewData) { ["ModalId"] = $"EditSupplier-{supplier.Id}", ["Title"] = "Edit Supplier", ["Action"] = "EditSupplier" }'/>
+    }
+}
+
+@if (Model.PageKey == "PurchaseOrders")
+{
+    <partial name="_InventoryPurchaseOrderModal" model="newPurchaseOrder" view-data='new ViewDataDictionary(ViewData) { ["ModalId"] = "purchaseOrderModal", ["Title"] = "New Purchase Order", ["Action"] = "CreatePurchaseOrder", ["Suppliers"] = suppliers }'/>
+    @foreach (var order in purchaseOrderRecords)
+    {
+        <partial name="_InventoryPurchaseOrderModal" model="order" view-data='new ViewDataDictionary(ViewData) { ["ModalId"] = $"EditPurchaseOrder-{order.Id}", ["Title"] = "Edit Purchase Order", ["Action"] = "EditPurchaseOrder", ["Suppliers"] = suppliers }'/>
+    }
+}
+
+@if (Model.PageKey == "LowStock")
+{
+    <div class="modal fade" id="createPoModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content">
+                <form asp-action="CreateLowStockPurchaseOrder" method="post">
+                    <div class="modal-header bg-primary text-white"><h2 class="modal-title fs-5">Create Purchase Order</h2><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                    <div class="modal-body">
+                        <div class="row g-3">
+                            <div class="col-md-6"><label class="form-label">Low Stock Item</label><select name="inventoryItemId" class="form-select">@foreach (var item in lowStockRows) { <option value="@item.Id">@item.Name</option> }</select></div>
+                            <div class="col-md-6"><label class="form-label">Supplier</label><select name="inventorySupplierId" class="form-select">@foreach (var supplier in suppliers) { <option value="@supplier.Id">@supplier.Name</option> }</select></div>
+                            <div class="col-md-6"><label class="form-label">Amount</label><input name="amount" type="number" step="0.01" class="form-control"/></div>
+                            <div class="col-md-6"><label class="form-label">Expected Date</label><input name="expectedDate" type="date" value="@DateTime.Today.AddDays(1).ToString("yyyy-MM-dd")" class="form-control"/></div>
+                        </div>
+                    </div>
+                    <div class="modal-footer"><button class="btn btn-warning" type="button" data-bs-dismiss="modal">Cancel</button>@if (canUpdateInventory) { <button class="btn btn-success" type="submit">Create PO</button> }</div>
+                </form>
+            </div>
+        </div>
+    </div>
+}
+
+@if (Model.PageKey == "Stock")
+{
+    <div class="modal fade" id="stockCheckModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <form asp-action="CompleteStockCheck" method="post">
+                    <div class="modal-header bg-primary text-white"><h2 class="modal-title fs-5">Stock Check</h2><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                    <div class="modal-body">
+                        <table class="table table-sm align-middle">
+                            <thead class="table-secondary"><tr><th>Item</th><th>System Stock</th><th>Physical Stock</th><th>Remarks</th></tr></thead>
+                            <tbody>
+                            @foreach (var item in stockRows)
+                            {
+                                <tr><td>@item.Name</td><td>@item.Available @item.Unit</td><td><input class="form-control form-control-sm" type="number" step="0.01"/></td><td><input class="form-control form-control-sm"/></td></tr>
+                            }
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="modal-footer"><button class="btn btn-warning" type="button" data-bs-dismiss="modal">Cancel</button>@if (canUpdateInventory) { <button class="btn btn-success" type="submit">Complete Check</button> }</div>
+                </form>
+            </div>
+        </div>
+    </div>
+}
+
+@if (Model.PageKey == "Reports")
+{
+    <div class="modal fade" id="exportModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-md modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header bg-primary text-white"><h2 class="modal-title fs-5">Export Inventory</h2><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                <div class="modal-body"><p class="mb-0">Export current stock ledger, valuation, inward, and outward totals as a CSV file.</p></div>
+                <div class="modal-footer"><button class="btn btn-warning" type="button" data-bs-dismiss="modal">Cancel</button><a class="btn btn-success" asp-action="ExportStock">Export CSV</a></div>
+            </div>
+        </div>
+    </div>
+}

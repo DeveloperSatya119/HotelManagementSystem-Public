@@ -1,0 +1,108 @@
+@model IReadOnlyList<HotelManagementSystem.Web.ViewModels.ExceptionLogViewModel>
+
+@{
+    ViewData["Title"] = "Exception Logs";
+}
+
+<section class="content-panel">
+    <form method="get" class="row g-2 mb-3">
+        <div class="col-md-9">
+            <input name="q" value="@ViewBag.Query" class="form-control" placeholder="Search message, controller, action, or path"/>
+        </div>
+        <div class="col-md-3">
+            <button class="btn btn-primary w-100" type="submit">Search</button>
+        </div>
+    </form>
+
+    <table class="table table-hover align-middle app-data-table">
+        <thead>
+        <tr>
+            <th>Date Time</th>
+            <th>Level</th>
+            <th>Controller</th>
+            <th>Action Method</th>
+            <th>Message</th>
+            <th>User</th>
+            <th class="table-actions">Actions</th>
+        </tr>
+        </thead>
+        <tbody>
+        @if (!Model.Any())
+        {
+            <tr>
+                <td colspan="7" class="text-center text-muted py-4">No exception logs found.</td>
+            </tr>
+        }
+        @foreach (var log in Model)
+        {
+            <tr role="button" data-bs-toggle="modal" data-bs-target="#exceptionLogModal-@log.Id">
+                <td>@log.LoggedAt.LocalDateTime.ToString("dd-MMM-yyyy HH:mm:ss")</td>
+                <td><span class="badge @(log.Level == "Error" || log.Level == "ERR" ? "text-bg-danger" : "text-bg-warning")">@log.Level</span></td>
+                <td>@log.Controller</td>
+                <td>@log.Action</td>
+                <td class="text-truncate" style="max-width: 420px">@log.Message</td>
+                <td>@log.UserName</td>
+                <td class="table-actions">
+                    <form asp-action="DeleteExceptionLog" method="post" class="d-inline" onclick="event.stopPropagation()">
+                        <input type="hidden" name="key" value="@log.DeleteKey"/>
+                        <button class="btn btn-sm btn-warning" type="submit" onclick="return confirm('Delete this log row from the text file?')">Delete</button>
+                    </form>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</section>
+
+@foreach (var log in Model)
+{
+    <div class="modal fade" id="exceptionLogModal-@log.Id" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title fs-5">Exception Log Details</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <dl class="row">
+                        <dt class="col-sm-3">Date Time</dt>
+                        <dd class="col-sm-9">@log.LoggedAt.LocalDateTime.ToString("dd-MMM-yyyy HH:mm:ss")</dd>
+
+                        <dt class="col-sm-3">Controller</dt>
+                        <dd class="col-sm-9">@log.Controller</dd>
+
+                        <dt class="col-sm-3">Action Method</dt>
+                        <dd class="col-sm-9">@log.Action</dd>
+
+                        <dt class="col-sm-3">Request Path</dt>
+                        <dd class="col-sm-9">@(string.IsNullOrWhiteSpace(log.RequestPath) ? "Not available" : log.RequestPath)</dd>
+
+                        <dt class="col-sm-3">Request Method</dt>
+                        <dd class="col-sm-9">@log.RequestMethod</dd>
+
+                        <dt class="col-sm-3">Query String</dt>
+                        <dd class="col-sm-9">@(string.IsNullOrWhiteSpace(log.QueryString) ? "Not available" : log.QueryString)</dd>
+
+                        <dt class="col-sm-3">Level</dt>
+                        <dd class="col-sm-9">@log.Level</dd>
+
+                        <dt class="col-sm-3">Exception Type</dt>
+                        <dd class="col-sm-9">@log.ExceptionType</dd>
+
+                        <dt class="col-sm-3">User</dt>
+                        <dd class="col-sm-9">@(string.IsNullOrWhiteSpace(log.UserName) ? "Not available" : log.UserName)</dd>
+
+                        <dt class="col-sm-3">Message</dt>
+                        <dd class="col-sm-9">@log.Message</dd>
+                    </dl>
+
+                    <h3 class="fs-6">Log Details</h3>
+                    <pre class="bg-light border rounded p-3 small mb-0" style="white-space: pre-wrap">@log.Details</pre>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-warning" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}

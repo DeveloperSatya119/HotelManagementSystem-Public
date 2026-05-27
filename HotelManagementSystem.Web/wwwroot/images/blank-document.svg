@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360" role="img" aria-label="Blank document">
+  <rect width="640" height="360" fill="#f8f9fa"/>
+  <rect x="1" y="1" width="638" height="358" rx="12" fill="none" stroke="#dee2e6" stroke-width="2"/>
+  <path d="M250 68h104l58 58v166H250z" fill="#e2e7ec" stroke="#c7d0d9" stroke-width="3"/>
+  <path d="M354 68v58h58" fill="#f8f9fa" stroke="#c7d0d9" stroke-width="3"/>
+  <path d="M282 162h98M282 198h98M282 234h70" stroke="#9aa7b3" stroke-width="8" stroke-linecap="round"/>
+  <text x="320" y="325" fill="#6c757d" font-family="Arial, sans-serif" font-size="24" text-anchor="middle">Document Preview</text>
+</svg>

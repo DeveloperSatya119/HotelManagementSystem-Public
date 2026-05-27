@@ -1,0 +1,101 @@
+@model HotelManagementSystem.Web.ViewModels.EmailSettingsViewModel
+
+@{
+    ViewData["Title"] = "Email Settings";
+}
+
+<section class="content-panel">
+    <form asp-action="EmailSettings" method="post" class="modal-form">
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label asp-for="SmtpServer" class="form-label"></label>
+                <input asp-for="SmtpServer" class="form-control" />
+                <span asp-validation-for="SmtpServer" class="text-danger"></span>
+            </div>
+            <div class="col-md-3">
+                <label asp-for="Port" class="form-label"></label>
+                <input asp-for="Port" class="form-control" type="number" min="1" max="65535" />
+                <span asp-validation-for="Port" class="text-danger"></span>
+            </div>
+            <div class="col-md-3 d-flex align-items-end">
+                <div class="form-check form-switch">
+                    <input asp-for="EnableSsl" class="form-check-input" />
+                    <label asp-for="EnableSsl" class="form-check-label"></label>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="SenderEmail" class="form-label"></label>
+                <input asp-for="SenderEmail" class="form-control" />
+                <span asp-validation-for="SenderEmail" class="text-danger"></span>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="SenderPassword" class="form-label"></label>
+                <input asp-for="SenderPassword" class="form-control" autocomplete="new-password" placeholder="Leave blank to keep existing password" />
+                <span asp-validation-for="SenderPassword" class="text-danger"></span>
+            </div>
+            <div class="col-md-4">
+                <label for="emailTemplateSelector" class="form-label">Email Template</label>
+                <select id="emailTemplateSelector" class="form-select">
+                    <option value="otp">Password OTP</option>
+                    <option value="invoice">Invoice Send</option>
+                </select>
+            </div>
+
+            <div class="col-md-12 email-template-panel" data-template-panel="otp">
+                <div class="row g-3">
+                    <div class="col-md-12">
+                        <label asp-for="OtpSubject" class="form-label"></label>
+                        <input asp-for="OtpSubject" class="form-control" />
+                        <span asp-validation-for="OtpSubject" class="text-danger"></span>
+                    </div>
+                    <div class="col-md-12">
+                        <label asp-for="OtpBody" class="form-label"></label>
+                        <textarea asp-for="OtpBody" class="form-control" rows="8"></textarea>
+                        <div class="form-text">Available placeholders: {FullName}, {UserName}, {Otp}</div>
+                        <span asp-validation-for="OtpBody" class="text-danger"></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-12 email-template-panel d-none" data-template-panel="invoice">
+                <div class="row g-3">
+                    <div class="col-md-12">
+                        <label asp-for="InvoiceSubject" class="form-label"></label>
+                        <input asp-for="InvoiceSubject" class="form-control" />
+                        <div class="form-text">Available placeholders: {FullName}, {CustomerId}, {InvoiceNo}, {RoomNo}, {TotalAmount}</div>
+                        <span asp-validation-for="InvoiceSubject" class="text-danger"></span>
+                    </div>
+                    <div class="col-md-12">
+                        <label asp-for="InvoiceBody" class="form-label"></label>
+                        <textarea asp-for="InvoiceBody" class="form-control" rows="12"></textarea>
+                        <div class="form-text">Available placeholders: {FullName}, {CustomerName}, {CustomerId}, {CustomerEmail}, {InvoiceNo}, {RoomNo}, {CheckInDate}, {CheckOutDate}, {RestaurantAmount}, {AmenitiesAmount}, {TaxAmount}, {TotalAmount}, {PaymentMode}</div>
+                        <span asp-validation-for="InvoiceBody" class="text-danger"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="form-actions">
+            <button class="btn btn-primary" type="submit">Save Email Settings</button>
+        </div>
+    </form>
+</section>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (() => {
+            const selector = document.getElementById('emailTemplateSelector');
+            const panels = document.querySelectorAll('[data-template-panel]');
+
+            function showSelectedTemplate() {
+                const selected = selector?.value || 'otp';
+                panels.forEach(panel => {
+                    panel.classList.toggle('d-none', panel.dataset.templatePanel !== selected);
+                });
+            }
+
+            selector?.addEventListener('change', showSelectedTemplate);
+            showSelectedTemplate();
+        })();
+    </script>
+}

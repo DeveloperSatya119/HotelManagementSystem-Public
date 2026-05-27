@@ -1,0 +1,64 @@
+@model HotelManagementSystem.Application.DTOs.DashboardSummaryDto
+
+@{
+    ViewData["Title"] = "Dashboard";
+}
+
+<div class="page-heading">
+    <div>
+        <h1>Dashboard</h1>
+        <p>Operational room and revenue summary</p>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-12 col-md-6 col-xl-3">
+        <div class="metric-card bg-primary text-white">
+            <span>Total Rooms</span>
+            <strong>@Model.TotalRooms</strong>
+        </div>
+    </div>
+    <div class="col-12 col-md-6 col-xl-3">
+        <div class="metric-card bg-success text-white">
+            <span>Available</span>
+            <strong>@Model.AvailableRooms</strong>
+        </div>
+    </div>
+    <div class="col-12 col-md-6 col-xl-3">
+        <div class="metric-card bg-danger text-white">
+            <span>Occupied</span>
+            <strong>@Model.OccupiedRooms</strong>
+        </div>
+    </div>
+    <div class="col-12 col-md-6 col-xl-3">
+        <div class="metric-card bg-warning text-dark">
+            <span>Maintenance</span>
+            <strong>@Model.MaintenanceRooms</strong>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mt-1">
+    <div class="col-12 col-lg-6">
+        <section class="content-panel border-success">
+            <h2>Revenue Today</h2>
+            <p class="display-value">@Model.TodayRevenue.ToString("C")</p>
+        </section>
+    </div>
+    <div class="col-12 col-lg-6">
+        <section class="content-panel border-info">
+            <h2>Pending Check-Outs</h2>
+            <p class="display-value">@Model.PendingCheckOuts</p>
+        </section>
+    </div>
+</div>
+
+<section class="content-panel mt-3">
+    <h2>Quick Actions</h2>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-success" asp-controller="Bookings" asp-action="Create">New Booking</a>
+        <a class="btn btn-success" asp-controller="Customers" asp-action="Create">Add Customer</a>
+        <a class="btn btn-primary" asp-controller="Stay" asp-action="CheckIns">Check-In</a>
+        <a class="btn btn-warning" asp-controller="Billing" asp-action="Invoices">Invoices</a>
+    </div>
+</section>

@@ -1,0 +1,1569 @@
+@model IReadOnlyList<HotelManagementSystem.Domain.Entities.Customer>
+
+@{
+    ViewData["Title"] = "Customers";
+    var canEdit = (bool)ViewBag.CanEdit;
+    var canUpdate = (bool)ViewBag.CanUpdate;
+    var idProofTypes = (IReadOnlyList<HotelManagementSystem.Domain.Entities.IdProofType>)ViewBag.IdProofTypes;
+    var customerDeclarationCheckIns = (IReadOnlyDictionary<int, int>)ViewBag.CustomerDeclarationCheckIns;
+}
+
+<style>
+    .customer-entry-modal,
+    .customer-details-modal {
+        z-index: 2060 !important;
+    }
+
+    .customer-entry-modal .modal-dialog,
+    .customer-details-modal .modal-dialog {
+        margin: 0;
+        max-width: none;
+    }
+
+    .customer-entry-modal .modal-content,
+    .customer-details-modal .modal-content {
+        background: #fff !important;
+        border: 0;
+        min-height: 100vh;
+        opacity: 1 !important;
+    }
+
+    .customer-entry-modal .modal-body,
+    .customer-details-modal .modal-body {
+        background: #fff !important;
+        color: #24313a;
+        overflow-y: auto;
+        padding: 1.25rem 1.5rem;
+    }
+
+    .customer-entry-modal .modal-footer {
+        background: #fff;
+        border-top: 1px solid #dee2e6;
+        bottom: 0;
+        position: sticky;
+        z-index: 2;
+    }
+
+    .customer-form-grid {
+        align-items: end;
+    }
+
+    .customer-media-section {
+        border: 1px solid #dee2e6;
+        border-radius: 8px;
+        padding: 1rem;
+        height: 100%;
+        overflow: hidden;
+    }
+
+    .customer-capture-preview {
+        width: 100%;
+        height: 150px;
+        object-fit: contain;
+        background: #f8f9fa;
+        border: 1px solid #dee2e6;
+        border-radius: 8px;
+    }
+
+    .camera-capture-modal,
+    .existing-customer-modal,
+    .photo-viewer-modal,
+    .scanner-capture-modal,
+    .signature-capture-modal {
+        z-index: 2080 !important;
+    }
+
+    .camera-capture-modal .modal-content,
+    .camera-capture-modal .modal-body,
+    .existing-customer-modal .modal-content,
+    .existing-customer-modal .modal-body,
+    .photo-viewer-modal .modal-content,
+    .photo-viewer-modal .modal-body,
+    .scanner-capture-modal .modal-content,
+    .scanner-capture-modal .modal-body,
+    .signature-capture-modal .modal-content,
+    .signature-capture-modal .modal-body {
+        background: #fff;
+    }
+
+    .camera-modal-video {
+        width: 100%;
+        height: 360px;
+        object-fit: contain;
+        background: #111827;
+        border: 1px solid #dee2e6;
+        border-radius: 8px;
+    }
+
+    .photo-viewer-stage {
+        align-items: center;
+        background: #111827;
+        border-radius: 8px;
+        display: flex;
+        height: 70vh;
+        justify-content: center;
+        overflow: hidden;
+    }
+
+    .photo-viewer-image,
+    .photo-viewer-frame {
+        max-height: 100%;
+        max-width: 100%;
+        object-fit: contain;
+        transition: transform .15s ease;
+    }
+
+    .photo-viewer-frame {
+        background: #fff;
+        border: 0;
+        height: 100%;
+        width: 100%;
+    }
+
+    .photo-preview-open,
+    .document-preview-open {
+        cursor: zoom-in;
+    }
+
+    .media-control-grid {
+        align-items: end;
+        display: grid;
+        gap: 1.35rem;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+
+    .media-start-row {
+        display: flex;
+        justify-content: flex-end;
+        margin-top: .9rem;
+        margin-bottom: 1rem;
+    }
+
+    .signature-pad,
+    .signature-modal-pad {
+        width: 100%;
+        border: 1px solid #dee2e6;
+        border-radius: 8px;
+        background: #fff;
+        touch-action: none;
+    }
+
+    .signature-pad {
+        height: 150px;
+    }
+
+    .signature-modal-pad {
+        height: 320px;
+        cursor: crosshair;
+    }
+
+    .scanner-preview {
+        width: 100%;
+        height: 260px;
+        object-fit: contain;
+        background: #f8f9fa;
+        border: 1px solid #dee2e6;
+        border-radius: 8px;
+    }
+
+    .scanner-pdf-preview {
+        width: 100%;
+        height: 260px;
+        background: #f8f9fa;
+        border: 1px solid #dee2e6;
+        border-radius: 8px;
+    }
+
+    .media-mode-options {
+        align-items: center;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1.25rem;
+        margin-bottom: 1rem;
+    }
+
+    .scanner-action-row {
+        display: flex;
+        justify-content: flex-end;
+        margin-bottom: 1rem;
+    }
+
+    .media-action-row {
+        display: flex;
+        justify-content: flex-end;
+        gap: .5rem;
+        flex-wrap: wrap;
+    }
+
+    .nationality-picker {
+        position: relative;
+    }
+
+    .nationality-options {
+        background: #fff;
+        border: 1px solid #ced4da;
+        border-radius: 6px;
+        box-shadow: 0 8px 18px rgba(31, 45, 61, .12);
+        display: none;
+        left: 0;
+        max-height: 190px;
+        overflow-y: auto;
+        position: absolute;
+        right: 0;
+        top: calc(100% + 2px);
+        z-index: 2100;
+    }
+
+    .nationality-options.is-open {
+        display: block;
+    }
+
+    .nationality-option {
+        background: transparent;
+        border: 0;
+        display: block;
+        padding: .45rem .7rem;
+        text-align: left;
+        width: 100%;
+    }
+
+    .nationality-option:hover,
+    .nationality-option:focus {
+        background: #eef4ff;
+    }
+</style>
+
+<div class="page-heading">
+    <div></div>
+    <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#addCustomerModal">Add Customer</button>
+</div>
+
+<section class="content-panel">
+    <form method="get" class="row g-2 mb-3 justify-content-end align-items-center">
+        <div class="col-md-4 col-lg-3">
+            <input name="q" value="@ViewBag.Query" class="form-control form-control-sm" placeholder="Search name, phone, company, GST, nationality, or ID proof"/>
+        </div>
+        <div class="col-auto">
+            <button class="btn btn-primary btn-sm" type="submit">Search</button>
+        </div>
+    </form>
+    <table class="table align-middle">
+        <thead class="table-secondary">
+        <tr>
+            <th>Customer Name</th>
+            <th>Phone No.</th>
+            <th>Guest Type</th>
+            <th>Nationality</th>
+            <th>Discount</th>
+            <th>ID Proof</th>
+            <th class="table-actions">Actions</th>
+        </tr>
+        </thead>
+        <tbody>
+        @foreach (var customer in Model)
+        {
+            <tr>
+                <td>@customer.FullName</td>
+                <td>@customer.PhoneNumber</td>
+                <td>@(string.IsNullOrWhiteSpace(customer.GuestType) ? "-" : customer.GuestType)</td>
+                <td>@(string.IsNullOrWhiteSpace(customer.Nationality) ? "-" : customer.Nationality)</td>
+                <td>@customer.DiscountAmount.ToString("C")</td>
+                <td>@customer.IdProofType @customer.IdProofNumber</td>
+                <td class="table-actions">
+                    <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#customerDetailsModal-@customer.Id">Details</button>
+                    @if (canEdit)
+                    {
+                        <button class="btn btn-sm btn-warning" data-bs-toggle="modal" data-bs-target="#editCustomerModal-@customer.Id">Edit</button>
+                    }
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</section>
+
+@foreach (var customer in Model)
+{
+    var canPrintDeclaration = customerDeclarationCheckIns.TryGetValue(customer.Id, out var declarationCheckInId);
+
+    <div class="modal fade customer-details-modal" id="customerDetailsModal-@customer.Id" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-fullscreen">
+            <div class="modal-content">
+                <div class="modal-header bg-primary text-white">
+                    <h2 class="modal-title fs-5">@customer.FullName</h2>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-4">
+                        <div class="col-lg-4">
+                            <div class="row g-3">
+                                <div class="col-12">
+                                    <label class="form-label fw-semibold">Photo</label>
+                                    @if (!string.IsNullOrWhiteSpace(customer.PhotoPath))
+                                    {
+                                        <img src="@customer.PhotoPath" class="img-fluid rounded border w-100" alt="@customer.FullName"/>
+                                    }
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label fw-semibold">Signature</label>
+                                    @if (!string.IsNullOrWhiteSpace(customer.SignaturePath))
+                                    {
+                                        <img src="@customer.SignaturePath" class="img-fluid rounded border bg-white w-100" alt="Signature"/>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-lg-8">
+                            <dl class="row">
+                                <dt class="col-sm-4">Customer ID</dt>
+                                <dd class="col-sm-8">
+                                    <div class="d-flex align-items-center justify-content-between gap-3">
+                                        <span>@(string.IsNullOrWhiteSpace(customer.CustomerUniqueId) ? "-" : customer.CustomerUniqueId)</span>
+                                        @if (canPrintDeclaration)
+                                        {
+                                            <a class="btn btn-sm btn-primary" asp-controller="Stay" asp-action="CustomerDeclaration" asp-route-id="@declarationCheckInId" target="_blank">Print Declaration</a>
+                                        }
+                                        else
+                                        {
+                                            <button class="btn btn-sm btn-primary" type="button" disabled>Print Declaration</button>
+                                        }
+                                    </div>
+                                </dd>
+                                <dt class="col-sm-4">Name</dt><dd class="col-sm-8">@customer.FullName</dd>
+                                <dt class="col-sm-4">Phone</dt><dd class="col-sm-8">@customer.PhoneNumber</dd>
+                                <dt class="col-sm-4">Email</dt><dd class="col-sm-8">@customer.Email</dd>
+                                <dt class="col-sm-4">Address</dt><dd class="col-sm-8">@customer.Address</dd>
+                                <dt class="col-sm-4">Age</dt><dd class="col-sm-8">@customer.Age</dd>
+                                <dt class="col-sm-4">Date of Birth</dt><dd class="col-sm-8">@customer.DateOfBirth?.ToString("dd-MMM-yyyy")</dd>
+                                <dt class="col-sm-4">Gender</dt><dd class="col-sm-8">@customer.Gender</dd>
+                                <dt class="col-sm-4">Nationality</dt><dd class="col-sm-8">@customer.Nationality</dd>
+                                <dt class="col-sm-4">Alternate Phone</dt><dd class="col-sm-8">@customer.AlternatePhoneNumber</dd>
+                                <dt class="col-sm-4">Emergency Contact</dt><dd class="col-sm-8">@customer.EmergencyContactName @customer.EmergencyContactNumber</dd>
+                                <dt class="col-sm-4">Guest Type</dt><dd class="col-sm-8">@customer.GuestType</dd>
+                                <dt class="col-sm-4">Company</dt><dd class="col-sm-8">@customer.CompanyName</dd>
+                                <dt class="col-sm-4">Customer GST</dt><dd class="col-sm-8">@customer.CustomerGst</dd>
+                                <dt class="col-sm-4">Discount</dt><dd class="col-sm-8">@customer.DiscountAmount.ToString("C")</dd>
+                                <dt class="col-sm-4">ID Proof</dt><dd class="col-sm-8">@customer.IdProofType @customer.IdProofNumber</dd>
+                                <dt class="col-sm-4">ID File</dt><dd class="col-sm-8">@if (!string.IsNullOrWhiteSpace(customer.IdProofFilePath)) { <a href="@customer.IdProofFilePath" target="_blank">Open uploaded proof</a> }</dd>
+                                <dt class="col-sm-4">Preferences</dt><dd class="col-sm-8">@customer.Preferences</dd>
+                                <dt class="col-sm-4">Notes</dt><dd class="col-sm-8">@customer.Notes</dd>
+                            </dl>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (canEdit)
+    {
+        <div class="modal fade customer-entry-modal" id="editCustomerModal-@customer.Id" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-fullscreen">
+                <div class="modal-content">
+                    <form asp-action="Edit" asp-route-id="@customer.Id" method="post" enctype="multipart/form-data" class="customer-form">
+                        <div class="modal-header bg-primary text-white">
+                            <h2 class="modal-title fs-5">Edit Customer</h2>
+                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body">
+                            <input name="Id" value="@customer.Id" type="hidden"/>
+                            <h3 class="fs-6 border-bottom pb-2 mb-3">Customer Details</h3>
+                            <div class="row g-3 customer-form-grid">
+                                <input name="DiscountAmount" value="@customer.DiscountAmount" type="hidden"/>
+                                <div class="col-md-4"><label class="form-label">Phone</label><input name="PhoneNumber" value="@customer.PhoneNumber" class="form-control js-customer-phone" required/></div>
+                                <div class="col-md-4"><label class="form-label">Full Name</label><input name="FullName" value="@customer.FullName" class="form-control" required/></div>
+                                <div class="col-md-4"><label class="form-label">Email</label><input name="Email" value="@customer.Email" class="form-control"/></div>
+                                <div class="col-md-4"><label class="form-label">Alternate Phone</label><input name="AlternatePhoneNumber" value="@customer.AlternatePhoneNumber" class="form-control"/></div>
+                                <div class="col-md-4"><label class="form-label">Date of Birth</label><input name="DateOfBirth" value="@customer.DateOfBirth?.ToString("yyyy-MM-dd")" class="form-control js-customer-dob" type="date"/></div>
+                                <div class="col-md-4"><label class="form-label">Gender</label><select name="Gender" class="form-select"><option value="">Select</option><option selected="@(customer.Gender == "Male")">Male</option><option selected="@(customer.Gender == "Female")">Female</option><option selected="@(customer.Gender == "Transgender")">Transgender</option></select></div>
+                                <div class="col-md-4"><label class="form-label">Address</label><input name="Address" value="@customer.Address" class="form-control"/></div>
+                                <div class="col-md-4"><label class="form-label">Age</label><input name="Age" value="@customer.Age" class="form-control js-customer-age" type="number" min="0"/></div>
+                                <div class="col-md-4 nationality-picker"><label class="form-label">Nationality</label><input name="Nationality" value="@customer.Nationality" class="form-control js-nationality-picker" autocomplete="off"/><div class="nationality-options"></div></div>
+                                <div class="col-md-4"><label class="form-label">Guest Type</label><select name="GuestType" class="form-select"><option value="">Select</option><option selected="@(customer.GuestType == "Regular")">Regular</option><option selected="@(customer.GuestType == "VIP")">VIP</option><option selected="@(customer.GuestType == "Corporate")">Corporate</option><option selected="@(customer.GuestType == "Walk-in")">Walk-in</option></select></div>
+                                <div class="col-md-4"><label class="form-label">Company Name</label><input name="CompanyName" value="@customer.CompanyName" class="form-control"/></div>
+                                <div class="col-md-4"><label class="form-label">Customer GST</label><input name="CustomerGst" value="@customer.CustomerGst" class="form-control"/></div>
+                                <div class="col-md-4"><label class="form-label">Emergency Contact Name</label><input name="EmergencyContactName" value="@customer.EmergencyContactName" class="form-control"/></div>
+                                <div class="col-md-4"><label class="form-label">Emergency Contact No</label><input name="EmergencyContactNumber" value="@customer.EmergencyContactNumber" class="form-control"/></div>
+                                <div class="col-md-4">
+                                    <label class="form-label">ID Type</label>
+                                    <select name="IdProofType" class="form-select">
+                                        <option value="">Select</option>
+                                        @if (!string.IsNullOrWhiteSpace(customer.IdProofType) && !idProofTypes.Any(item => string.Equals(item.Name, customer.IdProofType, StringComparison.OrdinalIgnoreCase)))
+                                        {
+                                            <option value="@customer.IdProofType" selected>@customer.IdProofType</option>
+                                        }
+                                        @foreach (var idProofType in idProofTypes)
+                                        {
+                                            <option value="@idProofType.Name" selected="@(string.Equals(idProofType.Name, customer.IdProofType, StringComparison.OrdinalIgnoreCase))">@idProofType.Name</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div class="col-md-4"><label class="form-label">ID Number</label><input name="IdProofNumber" value="@customer.IdProofNumber" class="form-control"/></div>
+                            </div>
+
+                            <h3 class="fs-6 border-bottom pb-2 mt-4 mb-3">Photo, ID Proof & Signature</h3>
+                            <div class="row g-3 align-items-stretch">
+                                <div class="col-xl-4 col-lg-6">
+                                    <div class="customer-media-section capture-panel">
+                                        <input type="hidden" name="photoCaptureData" class="capture-data-input"/>
+                                        <div class="media-start-row justify-content-start mt-0">
+                                            <button type="button" class="btn btn-primary btn-sm start-camera-btn" data-capture-title="Photo Capture">Capture</button>
+                                        </div>
+                                        <label class="form-label">Photo Preview</label>
+                                        <img src="@(string.IsNullOrWhiteSpace(customer.PhotoPath) ? "/images/blank-photo.svg" : customer.PhotoPath)" class="customer-capture-preview capture-preview" alt="Photo preview"/>
+                                    </div>
+                                </div>
+                                <div class="col-xl-4 col-lg-6">
+                                    <div class="customer-media-section capture-panel">
+                                        <input type="hidden" name="idProofCaptureData" class="capture-data-input"/>
+                                        <div class="media-start-row justify-content-start mt-0">
+                                            <button type="button" class="btn btn-primary btn-sm start-scanner-btn">Capture</button>
+                                        </div>
+                                        <label class="form-label">Document Preview</label>
+                                        <img src="@(string.IsNullOrWhiteSpace(customer.IdProofFilePath) ? "/images/blank-document.svg" : customer.IdProofFilePath)" class="customer-capture-preview capture-preview" alt="ID proof preview"/>
+                                    </div>
+                                </div>
+                                <div class="col-xl-4">
+                                    <div class="customer-media-section signature-panel">
+                                        
+                                        <input type="hidden" name="signatureCaptureData" class="signature-capture-data"/>
+                                        <div class="media-action-row justify-content-start mb-3">
+                                            <button type="button" class="btn btn-primary btn-sm start-signature-btn">Capture</button>
+                                        </div>
+                                        <label class="form-label">Digital Signature</label>
+                                        <img src="@(string.IsNullOrWhiteSpace(customer.SignaturePath) ? "/images/blank-signature.svg" : customer.SignaturePath)" class="customer-capture-preview signature-preview" alt="Signature preview"/>
+                                    </div>
+                                </div>
+                                <div class="col-md-6"><label class="form-label">Preferences</label><textarea name="Preferences" class="form-control" rows="2">@customer.Preferences</textarea></div>
+                                <div class="col-md-6"><label class="form-label">Notes</label><textarea name="Notes" class="form-control" rows="2">@customer.Notes</textarea></div>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button class="btn btn-warning" type="button" data-bs-dismiss="modal">Cancel</button>
+                            @if (canUpdate)
+                            {
+                                <button class="btn btn-success" type="submit">Save Customer</button>
+                            }
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    }
+}
+
+<div class="modal fade customer-entry-modal" id="addCustomerModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-fullscreen">
+        <div class="modal-content">
+            <form asp-action="Create" method="post" enctype="multipart/form-data" class="customer-form">
+                <div class="modal-header bg-primary text-white">
+                    <h2 class="modal-title fs-5">Add Customer</h2>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <h3 class="fs-6 border-bottom pb-2 mb-3">Customer Details</h3>
+                    <div class="row g-3 customer-form-grid">
+                        <input name="DiscountAmount" value="0" type="hidden"/>
+                        <input name="PhotoPath" type="hidden"/>
+                        <input name="IdProofFilePath" type="hidden"/>
+                        <input name="SignaturePath" type="hidden"/>
+                        <div class="col-md-3"><label class="form-label">Phone</label><input name="PhoneNumber" class="form-control js-customer-phone js-phone-lookup" required/></div>
+                        <div class="col-md-3"><label class="form-label">Full Name</label><input name="FullName" class="form-control" required/></div>
+                        <div class="col-md-3"><label class="form-label">Email</label><input name="Email" class="form-control"/></div>
+                        <div class="col-md-3"><label class="form-label">Alternate Phone</label><input name="AlternatePhoneNumber" class="form-control"/></div>
+                        <div class="col-md-3"><label class="form-label">Date of Birth</label><input name="DateOfBirth" class="form-control js-customer-dob" type="date"/></div>
+                        <div class="col-md-3"><label class="form-label">Gender</label><select name="Gender" class="form-select"><option value="">Select</option><option>Male</option><option>Female</option><option>Transgender</option></select></div>
+                        <div class="col-md-3"><label class="form-label">Address</label><input name="Address" class="form-control"/></div>
+                        <div class="col-md-3"><label class="form-label">Age</label><input name="Age" class="form-control js-customer-age" type="number" min="0"/></div>
+                        <div class="col-md-3 nationality-picker"><label class="form-label">Nationality</label><input name="Nationality" class="form-control js-nationality-picker" autocomplete="off"/><div class="nationality-options"></div></div>
+                        <div class="col-md-3"><label class="form-label">Guest Type</label><select name="GuestType" class="form-select"><option value="">Select</option><option>Regular</option><option>VIP</option><option>Corporate</option><option>Walk-in</option></select></div>
+                        <div class="col-md-3"><label class="form-label">Company Name</label><input name="CompanyName" class="form-control"/></div>
+                        <div class="col-md-3"><label class="form-label">Customer GST</label><input name="CustomerGst" class="form-control"/></div>
+                        <div class="col-md-3"><label class="form-label">Emergency Contact Name</label><input name="EmergencyContactName" class="form-control"/></div>
+                        <div class="col-md-3"><label class="form-label">Emergency Contact No</label><input name="EmergencyContactNumber" class="form-control"/></div>
+                        <div class="col-md-3"><label class="form-label">ID Type</label><select name="IdProofType" class="form-select"><option value="">Select</option>@foreach (var idProofType in idProofTypes) { <option value="@idProofType.Name">@idProofType.Name</option> }</select></div>
+                        <div class="col-md-3"><label class="form-label">ID Number</label><input name="IdProofNumber" class="form-control"/></div>
+                    </div>
+
+                    <h3 class="fs-6 border-bottom pb-2 mt-4 mb-3">Photo, ID Proof & Signature</h3>
+                    <div class="row g-3 align-items-stretch">
+                        <div class="col-xl-4 col-lg-6">
+                            <div class="customer-media-section capture-panel">
+                                <input type="hidden" name="photoCaptureData" class="capture-data-input"/>
+                                <div class="media-start-row justify-content-start mt-0">
+                                    <button type="button" class="btn btn-primary btn-sm start-camera-btn" data-capture-title="Photo Capture">Capture</button>
+                                </div>
+                                <label class="form-label">Photo Preview</label>
+                                <img src="/images/blank-photo.svg" class="customer-capture-preview capture-preview" alt="Photo preview"/>
+                            </div>
+                        </div>
+                        <div class="col-xl-4 col-lg-6">
+                            <div class="customer-media-section capture-panel">
+                                <input type="hidden" name="idProofCaptureData" class="capture-data-input"/>
+                                <div class="media-start-row justify-content-start mt-0">
+                                    <button type="button" class="btn btn-primary btn-sm start-scanner-btn">Capture</button>
+                                </div>
+                                <label class="form-label">Document Preview</label>
+                                <img src="/images/blank-document.svg" class="customer-capture-preview capture-preview" alt="ID proof preview"/>
+                            </div>
+                        </div>
+                        <div class="col-xl-4">
+                            <div class="customer-media-section signature-panel">
+                                <input type="hidden" name="signatureCaptureData" class="signature-capture-data"/>
+                                <div class="media-action-row justify-content-start mb-3">
+                                    <button type="button" class="btn btn-primary btn-sm start-signature-btn">Capture</button>
+                                </div>
+                                <label class="form-label">Digital Signature</label>
+                                <img src="/images/blank-signature.svg" class="customer-capture-preview signature-preview" alt="Signature preview"/>
+                            </div>
+                        </div>
+                        <div class="col-md-6"><label class="form-label">Preferences</label><textarea name="Preferences" class="form-control" rows="2"></textarea></div>
+                        <div class="col-md-6"><label class="form-label">Notes</label><textarea name="Notes" class="form-control" rows="2"></textarea></div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-warning" type="button" data-bs-dismiss="modal">Cancel</button>
+                    <button class="btn btn-success" type="submit">Create Customer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade existing-customer-modal" id="existingCustomerModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h2 class="modal-title fs-5">Existing Customer Found</h2>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3">
+                    <div class="col-md-6"><label class="form-label">Customer ID</label><input class="form-control existing-customer-id" readonly/></div>
+                    <div class="col-md-6"><label class="form-label">Full Name</label><input class="form-control existing-customer-name" readonly/></div>
+                    <div class="col-md-6"><label class="form-label">Phone</label><input class="form-control existing-customer-phone" readonly/></div>
+                    <div class="col-md-6"><label class="form-label">Email</label><input class="form-control existing-customer-email" readonly/></div>
+                    <div class="col-md-6"><label class="form-label">Nationality</label><input class="form-control existing-customer-nationality" readonly/></div>
+                    <div class="col-md-6"><label class="form-label">ID Proof</label><input class="form-control existing-customer-id-proof" readonly/></div>
+                    <div class="col-md-6"><label class="form-label">Company</label><input class="form-control existing-customer-company" readonly/></div>
+                    <div class="col-md-6"><label class="form-label">Customer GST</label><input class="form-control existing-customer-gst" readonly/></div>
+                    <div class="col-12"><label class="form-label">Address</label><textarea class="form-control existing-customer-address" rows="2" readonly></textarea></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-success existing-customer-select-btn">Select Customer</button>
+                <button type="button" class="btn btn-danger" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade photo-viewer-modal" id="photoViewerModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h2 class="modal-title fs-5" id="mediaViewerTitle">Photo Preview</h2>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="photo-viewer-stage">
+                    <img src="/images/blank-photo.svg" class="photo-viewer-image" alt="Photo preview"/>
+                    <iframe class="photo-viewer-frame" title="Document preview" hidden></iframe>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary photo-viewer-zoom-in">Zoom In</button>
+                <button type="button" class="btn btn-primary photo-viewer-zoom-out">Zoom Out</button>
+                <button type="button" class="btn btn-warning photo-viewer-rotate">Rotate</button>
+                <button type="button" class="btn btn-danger" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade camera-capture-modal" id="cameraCaptureModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h2 class="modal-title fs-5" id="cameraCaptureTitle">Camera Capture</h2>
+                <button type="button" class="btn-close btn-close-white camera-modal-stop" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="media-mode-options" role="radiogroup" aria-label="Photo source">
+                    <div class="form-check">
+                        <input class="form-check-input camera-mode-radio" type="radio" name="cameraCaptureMode" id="cameraModeUpload" value="upload" checked/>
+                        <label class="form-check-label" for="cameraModeUpload">Photo Upload</label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input camera-mode-radio" type="radio" name="cameraCaptureMode" id="cameraModeCamera" value="camera"/>
+                        <label class="form-check-label" for="cameraModeCamera">Camera</label>
+                    </div>
+                </div>
+                <div class="camera-upload-panel">
+                    <label class="form-label">Choose Photo</label>
+                    <input type="file" class="form-control camera-modal-file" accept="image/*"/>
+                    <label class="form-label mt-3">Photo Preview</label>
+                    <img src="/images/blank-photo.svg" class="customer-capture-preview camera-modal-upload-preview" alt="Photo upload preview"/>
+                </div>
+                <div class="camera-live-panel" hidden>
+                    <div class="mb-3">
+                        <label class="form-label">Camera</label>
+                        <select class="form-select camera-modal-device-select"><option value="">Integrated Camera</option></select>
+                    </div>
+                    <video class="camera-modal-video" autoplay playsinline muted></video>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary camera-modal-capture-btn" hidden>Capture</button>
+                <button type="button" class="btn btn-success camera-modal-save-btn">Save</button>
+                <button type="button" class="btn btn-danger camera-modal-stop" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade scanner-capture-modal" id="scannerCaptureModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h2 class="modal-title fs-5">Scanner Capture</h2>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="media-mode-options" role="radiogroup" aria-label="Scanner source">
+                    <div class="form-check">
+                        <input class="form-check-input scanner-mode-radio" type="radio" name="scannerCaptureMode" id="scannerModeFile" value="file" checked/>
+                        <label class="form-check-label" for="scannerModeFile">Scan File</label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input scanner-mode-radio" type="radio" name="scannerCaptureMode" id="scannerModeScanner" value="scanner" />
+                        <label class="form-check-label" for="scannerModeScanner">Scanner</label>
+                    </div>
+
+                </div>
+                <div class="scanner-source-panel">
+                    <label class="form-label">Scanner</label>
+                    <select class="form-select mb-3"><option>Local Scanner</option><option disabled>Scanner bridge not connected</option></select>
+                    <div class="scanner-action-row">
+                        <button type="button" class="btn btn-primary scanner-scan-btn">Scan</button>
+                    </div>
+                </div>
+                <div class="scanner-file-panel" hidden>
+                    <label class="form-label">Choose Scan File</label>
+                    <input type="file" class="form-control scanner-modal-file" accept="image/*,.pdf,application/pdf"/>
+                </div>
+                <label class="form-label mt-3">Document Preview</label>
+                <img src="/images/blank-document.svg" class="scanner-preview scanner-modal-preview" alt="Scanner preview"/>
+                <iframe class="scanner-pdf-preview scanner-modal-pdf-preview" title="Document preview" hidden></iframe>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-success scanner-save-btn">Save</button>
+                <button type="button" class="btn btn-danger" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade signature-capture-modal" id="signatureCaptureModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h2 class="modal-title fs-5">Signature Capture</h2>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">Upload Signature</label>
+                    <input type="file" class="form-control signature-modal-file" accept="image/*"/>
+                </div>
+                <canvas class="signature-modal-pad"></canvas>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-success signature-save-btn">Save</button>
+                <button type="button" class="btn btn-warning signature-modal-clear-btn">Clear</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (() => {
+            const cameraModalElement = document.getElementById('cameraCaptureModal');
+            const cameraModal = new bootstrap.Modal(cameraModalElement);
+            const cameraModalVideo = cameraModalElement.querySelector('.camera-modal-video');
+            const cameraModalTitle = document.getElementById('cameraCaptureTitle');
+            const cameraModalFile = cameraModalElement.querySelector('.camera-modal-file');
+            const cameraModalUploadPreview = cameraModalElement.querySelector('.camera-modal-upload-preview');
+            const cameraModalDeviceSelect = cameraModalElement.querySelector('.camera-modal-device-select');
+            const cameraModeRadios = cameraModalElement.querySelectorAll('.camera-mode-radio');
+            const cameraUploadPanel = cameraModalElement.querySelector('.camera-upload-panel');
+            const cameraLivePanel = cameraModalElement.querySelector('.camera-live-panel');
+            const cameraCaptureButton = cameraModalElement.querySelector('.camera-modal-capture-btn');
+            const cameraSaveButton = cameraModalElement.querySelector('.camera-modal-save-btn');
+            const existingCustomerModalElement = document.getElementById('existingCustomerModal');
+            const existingCustomerModal = new bootstrap.Modal(existingCustomerModalElement);
+            const photoViewerModalElement = document.getElementById('photoViewerModal');
+            const photoViewerModal = new bootstrap.Modal(photoViewerModalElement);
+            const mediaViewerTitle = document.getElementById('mediaViewerTitle');
+            const photoViewerImage = photoViewerModalElement.querySelector('.photo-viewer-image');
+            const photoViewerFrame = photoViewerModalElement.querySelector('.photo-viewer-frame');
+            const scannerModalElement = document.getElementById('scannerCaptureModal');
+            const scannerModal = new bootstrap.Modal(scannerModalElement);
+            const scannerModalFile = scannerModalElement.querySelector('.scanner-modal-file');
+            const scannerModalPreview = scannerModalElement.querySelector('.scanner-modal-preview');
+            const scannerModalPdfPreview = scannerModalElement.querySelector('.scanner-modal-pdf-preview');
+            const scannerModeRadios = scannerModalElement.querySelectorAll('.scanner-mode-radio');
+            const scannerSourcePanel = scannerModalElement.querySelector('.scanner-source-panel');
+            const scannerFilePanel = scannerModalElement.querySelector('.scanner-file-panel');
+            const signatureModalElement = document.getElementById('signatureCaptureModal');
+            const signatureModal = new bootstrap.Modal(signatureModalElement);
+            const signatureCanvas = signatureModalElement.querySelector('.signature-modal-pad');
+            const signatureModalFile = signatureModalElement.querySelector('.signature-modal-file');
+            let activeCapturePanel = null;
+            let activeScannerPanel = null;
+            let activeSignaturePanel = null;
+            let activeStream = null;
+            let pendingPhotoData = '';
+            let pendingScannerData = '';
+            let pendingSignatureData = '';
+            let pendingExistingCustomer = null;
+            let pendingExistingCustomerForm = null;
+            let photoViewerScale = 1;
+            let photoViewerRotation = 0;
+            let signatureDrawing = false;
+            let phoneLookupTimer = null;
+            let nationalityLookupTimer = null;
+
+            function setFormValue(form, name, value) {
+                const field = form.querySelector(`[name="${name}"]`);
+                if (!field) {
+                    return;
+                }
+
+                if (field.tagName === 'SELECT') {
+                    const targetValue = value ?? '';
+                    const option = [...field.options].find(item => item.value === targetValue);
+                    if (option) {
+                        field.value = targetValue;
+                    }
+                    return;
+                }
+
+                field.value = value ?? '';
+            }
+
+            function setPanelPreview(form, selector, path, blankPath) {
+                const field = form.querySelector(selector);
+                const panel = field?.closest('.capture-panel, .signature-panel');
+                if (!panel) {
+                    return;
+                }
+
+                const preview = panel.querySelector('.capture-preview, .signature-preview');
+                if (preview) {
+                    preview.src = path || blankPath;
+                    if (path) {
+                        preview.dataset.viewerSrc = path;
+                    } else {
+                        delete preview.dataset.viewerSrc;
+                    }
+                }
+
+                const captureInput = panel.querySelector('.capture-data-input, .signature-capture-data');
+                if (captureInput) {
+                    captureInput.value = '';
+                }
+            }
+
+            function calculateAgeFromDob(dateValue) {
+                if (!dateValue) {
+                    return '';
+                }
+
+                const dob = new Date(dateValue);
+                if (Number.isNaN(dob.getTime())) {
+                    return '';
+                }
+
+                const today = new Date();
+                let age = today.getFullYear() - dob.getFullYear();
+                const monthDiff = today.getMonth() - dob.getMonth();
+                const dayDiff = today.getDate() - dob.getDate();
+                if (monthDiff < 0 || (monthDiff === 0 && dayDiff < 0)) {
+                    age -= 1;
+                }
+
+                return age >= 0 ? age.toString() : '';
+            }
+
+            function syncAgeFromDob(input) {
+                const form = input.closest('form');
+                if (!form) {
+                    return;
+                }
+
+                const ageField = form.querySelector('.js-customer-age');
+                if (!ageField) {
+                    return;
+                }
+
+                ageField.value = calculateAgeFromDob(input.value);
+            }
+
+            function fillCustomerForm(form, customer) {
+                setFormValue(form, 'FullName', customer.fullName);
+                setFormValue(form, 'PhoneNumber', customer.phoneNumber);
+                setFormValue(form, 'Email', customer.email);
+                setFormValue(form, 'AlternatePhoneNumber', customer.alternatePhoneNumber);
+                setFormValue(form, 'DateOfBirth', customer.dateOfBirth ? customer.dateOfBirth.split('T')[0] : '');
+                setFormValue(form, 'Gender', customer.gender);
+                setFormValue(form, 'Address', customer.address);
+                setFormValue(form, 'Age', customer.age);
+                setFormValue(form, 'Nationality', customer.nationality);
+                setFormValue(form, 'GuestType', customer.guestType);
+                setFormValue(form, 'CompanyName', customer.companyName);
+                setFormValue(form, 'CustomerGst', customer.customerGst);
+                setFormValue(form, 'EmergencyContactName', customer.emergencyContactName);
+                setFormValue(form, 'EmergencyContactNumber', customer.emergencyContactNumber);
+                setFormValue(form, 'IdProofType', customer.idProofType);
+                setFormValue(form, 'IdProofNumber', customer.idProofNumber);
+                setFormValue(form, 'DiscountAmount', customer.discountAmount ?? 0);
+                setFormValue(form, 'PhotoPath', customer.photoPath);
+                setFormValue(form, 'IdProofFilePath', customer.idProofFilePath);
+                setFormValue(form, 'SignaturePath', customer.signaturePath);
+                setFormValue(form, 'Preferences', customer.preferences);
+                setFormValue(form, 'Notes', customer.notes);
+                setPanelPreview(form, '[name="photoCaptureData"]', customer.photoPath, '/images/blank-photo.svg');
+                setPanelPreview(form, '[name="idProofCaptureData"]', customer.idProofFilePath, '/images/blank-document.svg');
+                setPanelPreview(form, '[name="signatureCaptureData"]', customer.signaturePath, '/images/blank-signature.svg');
+                syncAllPhotoPreviewStates();
+            }
+
+            function resetCustomerFormForNewPhone(form, phoneValue) {
+                [
+                    'FullName',
+                    'Email',
+                    'AlternatePhoneNumber',
+                    'DateOfBirth',
+                    'Gender',
+                    'Address',
+                    'Age',
+                    'Nationality',
+                    'GuestType',
+                    'CompanyName',
+                    'CustomerGst',
+                    'EmergencyContactName',
+                    'EmergencyContactNumber',
+                    'IdProofType',
+                    'IdProofNumber',
+                    'PhotoPath',
+                    'IdProofFilePath',
+                    'SignaturePath',
+                    'Preferences',
+                    'Notes'
+                ].forEach(name => setFormValue(form, name, ''));
+
+                setFormValue(form, 'PhoneNumber', phoneValue);
+                setFormValue(form, 'DiscountAmount', 0);
+                setPanelPreview(form, '[name="photoCaptureData"]', '', '/images/blank-photo.svg');
+                setPanelPreview(form, '[name="idProofCaptureData"]', '', '/images/blank-document.svg');
+                setPanelPreview(form, '[name="signatureCaptureData"]', '', '/images/blank-signature.svg');
+                syncAllPhotoPreviewStates();
+            }
+
+            function showExistingCustomerModal(customer, form) {
+                pendingExistingCustomer = customer;
+                pendingExistingCustomerForm = form;
+                existingCustomerModalElement.querySelector('.existing-customer-id').value = customer.customerUniqueId || customer.id || '-';
+                existingCustomerModalElement.querySelector('.existing-customer-name').value = customer.fullName || '-';
+                existingCustomerModalElement.querySelector('.existing-customer-phone').value = customer.phoneNumber || '-';
+                existingCustomerModalElement.querySelector('.existing-customer-email').value = customer.email || '-';
+                existingCustomerModalElement.querySelector('.existing-customer-nationality').value = customer.nationality || '-';
+                existingCustomerModalElement.querySelector('.existing-customer-id-proof').value = `${customer.idProofType || ''} ${customer.idProofNumber || ''}`.trim() || '-';
+                existingCustomerModalElement.querySelector('.existing-customer-company').value = customer.companyName || '-';
+                existingCustomerModalElement.querySelector('.existing-customer-gst').value = customer.customerGst || '-';
+                existingCustomerModalElement.querySelector('.existing-customer-address').value = customer.address || '-';
+                existingCustomerModal.show();
+            }
+
+            async function loadNationalityOptions(input) {
+                const picker = input.closest('.nationality-picker');
+                const menu = picker?.querySelector('.nationality-options');
+                if (!menu) {
+                    return;
+                }
+
+                const term = (input.value || '').trim();
+                const response = await fetch(`/Masters/NationalityOptions?term=${encodeURIComponent(term)}`, {
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                });
+                if (!response.ok) {
+                    return;
+                }
+
+                const options = await response.json();
+                menu.innerHTML = '';
+                options.slice(0, 5).forEach(option => {
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = 'nationality-option';
+                    button.textContent = option;
+                    button.addEventListener('click', () => {
+                        input.value = option;
+                        menu.classList.remove('is-open');
+                    });
+                    menu.appendChild(button);
+                });
+
+                menu.classList.toggle('is-open', options.length > 0);
+            }
+
+            function closeNationalityOptions(exceptInput) {
+                document.querySelectorAll('.nationality-picker').forEach(picker => {
+                    if (exceptInput && picker.contains(exceptInput)) {
+                        return;
+                    }
+
+                    picker.querySelector('.nationality-options')?.classList.remove('is-open');
+                });
+            }
+
+            async function lookupCustomerByPhone(phoneInput) {
+                const phoneValue = (phoneInput.value || '').trim();
+                const normalizedPhone = phoneValue.replace(/\D/g, '');
+                if (normalizedPhone.length !== 10) {
+                    return;
+                }
+
+                if (phoneInput.dataset.lastLookup === normalizedPhone) {
+                    return;
+                }
+
+                phoneInput.dataset.lastLookup = normalizedPhone;
+                const response = await fetch(`/Customers/FindByPhone?phone=${encodeURIComponent(phoneValue)}`, {
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                });
+                if (!response.ok) {
+                    return;
+                }
+
+                const payload = await response.json();
+                const form = phoneInput.closest('form');
+                if (!form) {
+                    return;
+                }
+
+                if (!payload?.found || !payload.customer) {
+                    resetCustomerFormForNewPhone(form, phoneValue);
+                    return;
+                }
+
+                showExistingCustomerModal(payload.customer, form);
+            }
+
+            function stopActiveCamera() {
+                if (activeStream) {
+                    activeStream.getTracks().forEach(track => track.stop());
+                    activeStream = null;
+                }
+                cameraModalVideo.srcObject = null;
+            }
+
+            async function populateCameras(select) {
+                if (!navigator.mediaDevices?.enumerateDevices) {
+                    return;
+                }
+
+                const selectedValue = select.value;
+                const devices = await navigator.mediaDevices.enumerateDevices();
+                const cameras = devices.filter(device => device.kind === 'videoinput');
+                select.innerHTML = '<option value="">Integrated Camera</option>';
+                cameras.forEach((camera, index) => {
+                    const option = document.createElement('option');
+                    option.value = camera.deviceId;
+                    option.textContent = camera.label || `Camera ${index + 1}`;
+                    select.appendChild(option);
+                });
+                if ([...select.options].some(option => option.value === selectedValue)) {
+                    select.value = selectedValue;
+                }
+            }
+
+            async function openCameraModal(panel, title) {
+                stopActiveCamera();
+                activeCapturePanel = panel;
+                pendingPhotoData = '';
+                cameraModalTitle.textContent = title || 'Camera Capture';
+                cameraModalFile.value = '';
+                cameraModalUploadPreview.src = panel.querySelector('.capture-preview')?.src || '/images/blank-photo.svg';
+                setCameraMode('upload');
+                cameraModal.show();
+                await populateCameras(cameraModalDeviceSelect);
+            }
+
+            function getCameraMode() {
+                return cameraModalElement.querySelector('.camera-mode-radio:checked')?.value || 'upload';
+            }
+
+            function setCameraMode(mode) {
+                cameraModeRadios.forEach(radio => {
+                    radio.checked = radio.value === mode;
+                });
+                syncCameraMode().catch(() => {});
+            }
+
+            async function syncCameraMode() {
+                const mode = getCameraMode();
+                const isCamera = mode === 'camera';
+                cameraUploadPanel.hidden = isCamera;
+                cameraLivePanel.hidden = !isCamera;
+                cameraCaptureButton.hidden = !isCamera;
+                cameraSaveButton.hidden = isCamera;
+
+                if (isCamera) {
+                    await populateCameras(cameraModalDeviceSelect);
+                    await startCameraFromModal();
+                    return;
+                }
+
+                stopActiveCamera();
+            }
+
+            async function startCameraFromModal() {
+                if (!navigator.mediaDevices?.getUserMedia) {
+                    return;
+                }
+
+                const constraints = cameraModalDeviceSelect.value
+                    ? { video: { deviceId: { exact: cameraModalDeviceSelect.value } }, audio: false }
+                    : { video: true, audio: false };
+
+                activeStream = await navigator.mediaDevices.getUserMedia(constraints);
+                cameraModalVideo.srcObject = activeStream;
+            }
+
+            function captureImage() {
+                if (!cameraModalVideo.videoWidth || !cameraModalVideo.videoHeight) {
+                    return;
+                }
+
+                const canvas = document.createElement('canvas');
+                canvas.width = cameraModalVideo.videoWidth;
+                canvas.height = cameraModalVideo.videoHeight;
+                canvas.getContext('2d').drawImage(cameraModalVideo, 0, 0);
+
+                const dataUrl = canvas.toDataURL('image/png');
+                pendingPhotoData = dataUrl;
+            }
+
+            function setActivePanelImage(dataUrl) {
+                if (!activeCapturePanel) {
+                    return;
+                }
+
+                activeCapturePanel.querySelector('.capture-data-input').value = dataUrl;
+                activeCapturePanel.querySelector('.capture-preview').src = dataUrl;
+                updatePhotoPreviewState(activeCapturePanel.querySelector('.capture-preview'));
+            }
+
+            function isPdfSource(src) {
+                const cleanSource = (src || '').split('#')[0].split('?')[0].toLowerCase();
+                return cleanSource.startsWith('data:application/pdf') || cleanSource.endsWith('.pdf');
+            }
+
+            function isRealPhotoSource(src) {
+                return !!src && !src.endsWith('/images/blank-photo.svg');
+            }
+
+            function isRealDocumentSource(src) {
+                return !!src && !src.endsWith('/images/blank-document.svg');
+            }
+
+            function updatePhotoPreviewState(image) {
+                if (!image || image.alt !== 'Photo preview') {
+                    return;
+                }
+
+                image.classList.toggle('photo-preview-open', isRealPhotoSource(image.getAttribute('src') || image.src));
+            }
+
+            function updateDocumentPreviewState(image) {
+                if (!image || image.alt !== 'ID proof preview') {
+                    return;
+                }
+
+                const panel = image.closest('.capture-panel');
+                const capturedValue = panel?.querySelector('.capture-data-input')?.value || '';
+                const src = capturedValue || image.dataset.viewerSrc || image.getAttribute('src') || image.src;
+                image.classList.toggle('document-preview-open', isRealDocumentSource(src));
+            }
+
+            function syncAllPhotoPreviewStates() {
+                document.querySelectorAll('img.capture-preview[alt="Photo preview"]').forEach(updatePhotoPreviewState);
+                document.querySelectorAll('img.capture-preview[alt="ID proof preview"]').forEach(updateDocumentPreviewState);
+            }
+
+            function applyPhotoViewerTransform() {
+                const transform = `scale(${photoViewerScale}) rotate(${photoViewerRotation}deg)`;
+                photoViewerImage.style.transform = transform;
+                photoViewerFrame.style.transform = transform;
+            }
+
+            function openMediaViewer(src, title) {
+                photoViewerScale = 1;
+                photoViewerRotation = 0;
+                mediaViewerTitle.textContent = title;
+                if (isPdfSource(src)) {
+                    photoViewerImage.hidden = true;
+                    photoViewerFrame.hidden = false;
+                    photoViewerFrame.src = src;
+                } else {
+                    photoViewerFrame.hidden = true;
+                    photoViewerFrame.removeAttribute('src');
+                    photoViewerImage.hidden = false;
+                    photoViewerImage.src = src;
+                }
+                applyPhotoViewerTransform();
+                photoViewerModal.show();
+            }
+
+            function openPhotoViewer(src) {
+                openMediaViewer(src, 'Photo Preview');
+            }
+
+            function openDocumentViewer(src) {
+                openMediaViewer(src, 'Document Preview');
+            }
+
+            function saveCameraModalImage() {
+                if (!pendingPhotoData && cameraModalVideo.videoWidth && cameraModalVideo.videoHeight) {
+                    captureImage();
+                }
+
+                if (pendingPhotoData) {
+                    setActivePanelImage(pendingPhotoData);
+                }
+
+                cameraModal.hide();
+                stopActiveCamera();
+            }
+
+            function captureAndSaveCameraImage() {
+                captureImage();
+                if (pendingPhotoData) {
+                    setActivePanelImage(pendingPhotoData);
+                }
+
+                cameraModal.hide();
+                stopActiveCamera();
+            }
+
+            function readFileAsDataUrl(file) {
+                return new Promise(resolve => {
+                    const reader = new FileReader();
+                    reader.onload = () => resolve(reader.result);
+                    reader.readAsDataURL(file);
+                });
+            }
+
+            function openScannerModal(panel) {
+                activeScannerPanel = panel;
+                pendingScannerData = '';
+                scannerModalFile.value = '';
+                setScannerPreview(panel.querySelector('.capture-preview')?.src || '/images/blank-document.svg');
+                setScannerMode('file');
+                scannerModal.show();
+            }
+
+            function getScannerMode() {
+                return scannerModalElement.querySelector('.scanner-mode-radio:checked')?.value || 'scanner';
+            }
+
+            function setScannerMode(mode) {
+                scannerModeRadios.forEach(radio => {
+                    radio.checked = radio.value === mode;
+                });
+                syncScannerMode();
+            }
+
+            function syncScannerMode() {
+                const isScanner = getScannerMode() === 'scanner';
+                scannerSourcePanel.hidden = !isScanner;
+                scannerFilePanel.hidden = isScanner;
+            }
+
+            function setScannerPreview(dataUrl) {
+                if (dataUrl?.startsWith('data:application/pdf')) {
+                    scannerModalPreview.hidden = true;
+                    scannerModalPdfPreview.hidden = false;
+                    scannerModalPdfPreview.src = dataUrl;
+                    return;
+                }
+
+                scannerModalPdfPreview.hidden = true;
+                scannerModalPdfPreview.removeAttribute('src');
+                scannerModalPreview.hidden = false;
+                scannerModalPreview.src = dataUrl || '/images/blank-document.svg';
+            }
+
+            function scanDocument() {
+                scannerModalFile.value = '';
+                scannerModalFile.click();
+            }
+
+            async function captureScannerFile() {
+                const file = scannerModalFile.files?.[0];
+                if (file && (file.type.startsWith('image/') || file.type === 'application/pdf')) {
+                    pendingScannerData = await readFileAsDataUrl(file);
+                    setScannerPreview(pendingScannerData);
+                }
+            }
+
+            async function saveScannerCapture() {
+                await captureScannerFile();
+
+                if (!activeScannerPanel || !pendingScannerData) {
+                    scannerModal.hide();
+                    return;
+                }
+
+                activeScannerPanel.querySelector('.capture-data-input').value = pendingScannerData;
+                activeScannerPanel.querySelector('.capture-preview').src = pendingScannerData.startsWith('data:image/')
+                    ? pendingScannerData
+                    : '/images/blank-document.svg';
+                updateDocumentPreviewState(activeScannerPanel.querySelector('.capture-preview'));
+                scannerModal.hide();
+            }
+
+            function sizeSignaturePad(canvas) {
+                const rect = canvas.getBoundingClientRect();
+                const ratio = window.devicePixelRatio || 1;
+                canvas.width = Math.max(1, Math.floor(rect.width * ratio));
+                canvas.height = Math.max(1, Math.floor(rect.height * ratio));
+                const context = canvas.getContext('2d');
+                context.scale(ratio, ratio);
+                context.lineCap = 'round';
+                context.lineJoin = 'round';
+                context.lineWidth = 2;
+                context.strokeStyle = '#111827';
+            }
+
+            function getCanvasPoint(canvas, event) {
+                const rect = canvas.getBoundingClientRect();
+                return {
+                    x: event.clientX - rect.left,
+                    y: event.clientY - rect.top
+                };
+            }
+
+            function openSignatureModal(panel) {
+                activeSignaturePanel = panel;
+                pendingSignatureData = '';
+                signatureModalFile.value = '';
+                signatureModal.show();
+                window.setTimeout(() => {
+                    sizeSignaturePad(signatureCanvas);
+                    const context = signatureCanvas.getContext('2d');
+                    context.clearRect(0, 0, signatureCanvas.width, signatureCanvas.height);
+                }, 150);
+            }
+
+            function clearSignatureModal() {
+                const context = signatureCanvas.getContext('2d');
+                context.clearRect(0, 0, signatureCanvas.width, signatureCanvas.height);
+                pendingSignatureData = '';
+            }
+
+            function saveSignature() {
+                if (!activeSignaturePanel) {
+                    signatureModal.hide();
+                    return;
+                }
+
+                const dataUrl = pendingSignatureData || signatureCanvas.toDataURL('image/png');
+                activeSignaturePanel.querySelector('.signature-capture-data').value = dataUrl;
+                activeSignaturePanel.querySelector('.signature-preview').src = dataUrl;
+                signatureModal.hide();
+            }
+
+            function loadSignatureUpload(dataUrl) {
+                pendingSignatureData = dataUrl;
+                const image = new Image();
+                image.onload = () => {
+                    sizeSignaturePad(signatureCanvas);
+                    const context = signatureCanvas.getContext('2d');
+                    const rect = signatureCanvas.getBoundingClientRect();
+                    context.clearRect(0, 0, signatureCanvas.width, signatureCanvas.height);
+                    context.drawImage(image, 0, 0, rect.width, rect.height);
+                };
+                image.src = dataUrl;
+            }
+
+            signatureCanvas.addEventListener('pointerdown', event => {
+                signatureCanvas.setPointerCapture(event.pointerId);
+                const context = signatureCanvas.getContext('2d');
+                const start = getCanvasPoint(signatureCanvas, event);
+
+                signatureDrawing = true;
+                pendingSignatureData = '';
+                context.beginPath();
+                context.moveTo(start.x, start.y);
+            });
+
+            signatureCanvas.addEventListener('pointermove', event => {
+                const context = signatureCanvas.getContext('2d');
+                const next = getCanvasPoint(signatureCanvas, event);
+
+                if (!signatureDrawing) {
+                    return;
+                }
+
+                context.lineTo(next.x, next.y);
+                context.stroke();
+            });
+
+            signatureCanvas.addEventListener('pointerup', () => {
+                signatureDrawing = false;
+            });
+
+            signatureCanvas.addEventListener('pointerleave', () => {
+                signatureDrawing = false;
+            });
+
+            document.addEventListener('click', event => {
+                if (!event.target.closest('.nationality-picker')) {
+                    closeNationalityOptions();
+                }
+
+                const startButton = event.target.closest('.start-camera-btn');
+                if (startButton) {
+                    openCameraModal(startButton.closest('.capture-panel'), startButton.dataset.captureTitle).catch(() => {});
+                    return;
+                }
+
+                const cameraCaptureButton = event.target.closest('.camera-modal-capture-btn');
+                if (cameraCaptureButton) {
+                    captureAndSaveCameraImage();
+                    return;
+                }
+
+                const cameraSaveButton = event.target.closest('.camera-modal-save-btn');
+                if (cameraSaveButton) {
+                    saveCameraModalImage();
+                    return;
+                }
+
+                const photoPreviewImage = event.target.closest('img.capture-preview[alt="Photo preview"]');
+                if (photoPreviewImage) {
+                    const src = photoPreviewImage.getAttribute('src') || photoPreviewImage.src;
+                    if (isRealPhotoSource(src)) {
+                        openPhotoViewer(src);
+                    }
+                    return;
+                }
+
+                const documentPreviewImage = event.target.closest('img.capture-preview[alt="ID proof preview"]');
+                if (documentPreviewImage) {
+                    const panel = documentPreviewImage.closest('.capture-panel');
+                    const capturedValue = panel?.querySelector('.capture-data-input')?.value || '';
+                    const src = capturedValue || documentPreviewImage.dataset.viewerSrc || documentPreviewImage.getAttribute('src') || documentPreviewImage.src;
+                    if (isRealDocumentSource(src)) {
+                        openDocumentViewer(src);
+                    }
+                    return;
+                }
+
+                const zoomInButton = event.target.closest('.photo-viewer-zoom-in');
+                if (zoomInButton) {
+                    photoViewerScale = Math.min(3, photoViewerScale + 0.2);
+                    applyPhotoViewerTransform();
+                    return;
+                }
+
+                const zoomOutButton = event.target.closest('.photo-viewer-zoom-out');
+                if (zoomOutButton) {
+                    photoViewerScale = Math.max(0.4, photoViewerScale - 0.2);
+                    applyPhotoViewerTransform();
+                    return;
+                }
+
+                const rotateButton = event.target.closest('.photo-viewer-rotate');
+                if (rotateButton) {
+                    photoViewerRotation = (photoViewerRotation + 90) % 360;
+                    applyPhotoViewerTransform();
+                    return;
+                }
+
+                const stopButton = event.target.closest('.camera-modal-stop');
+                if (stopButton) {
+                    stopActiveCamera();
+                    return;
+                }
+
+                const scannerButton = event.target.closest('.start-scanner-btn');
+                if (scannerButton) {
+                    openScannerModal(scannerButton.closest('.capture-panel'));
+                    return;
+                }
+
+                const scannerScanButton = event.target.closest('.scanner-scan-btn');
+                if (scannerScanButton) {
+                    scanDocument();
+                    return;
+                }
+
+                const scannerSaveButton = event.target.closest('.scanner-save-btn');
+                if (scannerSaveButton) {
+                    saveScannerCapture().catch(() => {});
+                    return;
+                }
+
+                const existingCustomerSelect = event.target.closest('.existing-customer-select-btn');
+                if (existingCustomerSelect) {
+                    if (pendingExistingCustomer && pendingExistingCustomerForm) {
+                        fillCustomerForm(pendingExistingCustomerForm, pendingExistingCustomer);
+                        window.toastr?.info('Existing customer details loaded.');
+                    }
+
+                    existingCustomerModal.hide();
+                    return;
+                }
+
+                const signatureStartButton = event.target.closest('.start-signature-btn');
+                if (signatureStartButton) {
+                    openSignatureModal(signatureStartButton.closest('.signature-panel'));
+                    return;
+                }
+
+                const signatureSave = event.target.closest('.signature-save-btn');
+                if (signatureSave) {
+                    saveSignature();
+                    return;
+                }
+
+                const signatureModalClear = event.target.closest('.signature-modal-clear-btn');
+                if (signatureModalClear) {
+                    clearSignatureModal();
+                    return;
+                }
+
+                const clearButton = event.target.closest('.clear-signature-btn');
+                if (clearButton) {
+                    const panel = clearButton.closest('.signature-panel');
+                    panel.querySelector('.signature-capture-data').value = '';
+                    panel.querySelector('.signature-preview').src = '/images/blank-signature.svg';
+                }
+            });
+
+            document.addEventListener('change', event => {
+                if (event.target.matches('.js-customer-dob')) {
+                    syncAgeFromDob(event.target);
+                }
+
+                if (event.target.matches('.camera-mode-radio')) {
+                    syncCameraMode().catch(() => {});
+                    return;
+                }
+
+                if (event.target.closest('.camera-modal-device-select') && getCameraMode() === 'camera') {
+                    stopActiveCamera();
+                    startCameraFromModal().catch(() => {});
+                    return;
+                }
+
+                if (event.target.matches('.scanner-mode-radio')) {
+                    pendingScannerData = '';
+                    scannerModalFile.value = '';
+                    setScannerPreview(activeScannerPanel?.querySelector('.capture-preview')?.src || '/images/blank-document.svg');
+                    syncScannerMode();
+                    return;
+                }
+
+                if (event.target.closest('.camera-modal-file')) {
+                    const file = cameraModalFile.files?.[0];
+                    if (file && file.type.startsWith('image/')) {
+                        readFileAsDataUrl(file).then(dataUrl => {
+                            pendingPhotoData = dataUrl;
+                            cameraModalUploadPreview.src = dataUrl;
+                        });
+                    }
+                }
+
+                if (event.target.closest('.scanner-modal-file')) {
+                    const file = scannerModalFile.files?.[0];
+                    if (file && (file.type.startsWith('image/') || file.type === 'application/pdf')) {
+                        captureScannerFile().catch(() => {});
+                    }
+                }
+
+                if (event.target.closest('.signature-modal-file')) {
+                    const file = signatureModalFile.files?.[0];
+                    if (file && file.type.startsWith('image/')) {
+                        readFileAsDataUrl(file).then(loadSignatureUpload);
+                    }
+                }
+            });
+
+            document.addEventListener('input', event => {
+                if (event.target.matches('.js-nationality-picker')) {
+                    window.clearTimeout(nationalityLookupTimer);
+                    nationalityLookupTimer = window.setTimeout(() => {
+                        loadNationalityOptions(event.target).catch(() => {});
+                    }, 180);
+                    return;
+                }
+
+                if (!event.target.matches('.js-phone-lookup')) {
+                    return;
+                }
+
+                window.clearTimeout(phoneLookupTimer);
+                phoneLookupTimer = window.setTimeout(() => {
+                    lookupCustomerByPhone(event.target).catch(() => {});
+                }, 450);
+            });
+
+            document.addEventListener('blur', event => {
+                if (!event.target.matches('.js-phone-lookup')) {
+                    return;
+                }
+
+                lookupCustomerByPhone(event.target).catch(() => {});
+            }, true);
+
+            document.addEventListener('focusin', event => {
+                if (!event.target.matches('.js-nationality-picker')) {
+                    return;
+                }
+
+                closeNationalityOptions(event.target);
+                loadNationalityOptions(event.target).catch(() => {});
+            });
+
+            document.querySelectorAll('.customer-entry-modal').forEach(modal => {
+                modal.addEventListener('shown.bs.modal', () => {
+                    populateCameras(cameraModalDeviceSelect).catch(() => {});
+                });
+
+                modal.addEventListener('hidden.bs.modal', () => {
+                    stopActiveCamera();
+                });
+            });
+
+            cameraModalElement.addEventListener('hidden.bs.modal', () => {
+                stopActiveCamera();
+            });
+
+            signatureModalElement.addEventListener('hidden.bs.modal', () => {});
+
+            document.querySelectorAll('.js-customer-dob').forEach(input => {
+                if (input.value) {
+                    syncAgeFromDob(input);
+                }
+            });
+
+            syncAllPhotoPreviewStates();
+        })();
+    </script>
+}

@@ -1,0 +1,45 @@
+@{
+    ViewData["Title"] = "Daily Report";
+    var bookings = (IReadOnlyList<HotelManagementSystem.Domain.Entities.Booking>)ViewBag.Bookings;
+}
+
+<div class="page-heading">
+    <div>
+        <h1>Daily Report</h1>
+        <p>Revenue and booking activity for today</p>
+    </div>
+    <button class="btn btn-warning" onclick="window.print()">Print</button>
+</div>
+
+<div class="row g-3">
+    <div class="col-md-4">
+        <div class="metric-card">
+            <span>Revenue Today</span>
+            <strong>@((decimal)ViewBag.Revenue).ToString("C")</strong>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="metric-card">
+            <span>Bookings Today</span>
+            <strong>@bookings.Count</strong>
+        </div>
+    </div>
+</div>
+
+<section class="content-panel mt-3">
+    <h2>Bookings</h2>
+    <table class="table">
+        <thead><tr><th>Customer</th><th>Room</th><th>Dates</th><th>Status</th></tr></thead>
+        <tbody>
+        @foreach (var booking in bookings)
+        {
+            <tr>
+                <td>@booking.Customer?.FullName</td>
+                <td>@booking.Room?.RoomNumber</td>
+                <td>@booking.CheckInDate to @booking.CheckOutDate</td>
+                <td>@booking.Status</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</section>

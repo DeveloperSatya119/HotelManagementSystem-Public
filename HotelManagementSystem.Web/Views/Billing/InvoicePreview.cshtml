@@ -1,0 +1,34 @@
+@model HotelManagementSystem.Domain.Entities.Invoice
+
+@{
+    ViewData["Title"] = "Invoice Preview";
+    var invoiceNumber = !string.IsNullOrWhiteSpace(Model.InvoiceNumber) && System.Text.RegularExpressions.Regex.IsMatch(Model.InvoiceNumber, "^INV\\d{10}$")
+        ? Model.InvoiceNumber
+        : $"INV{Model.IssuedAt:ddMMyy}{Model.Id:0000}";
+}
+
+<div class="page-heading">
+    <div>
+        <h1>Invoice Preview</h1>
+        <p>@invoiceNumber</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a class="btn btn-secondary" asp-action="Invoices">Back</a>
+        @if (Model.IsBillingDone)
+        {
+            <form asp-action="SendInvoiceEmail" method="post" class="d-inline">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" value="@Model.Id" />
+                <input type="hidden" name="returnToPreview" value="true" />
+                <button class="btn btn-info" type="submit" disabled="@(string.IsNullOrWhiteSpace(Model.Booking?.Customer?.Email))">Send Email</button>
+            </form>
+        }
+        <a class="btn btn-primary" asp-action="DownloadInvoice" asp-route-id="@Model.Id">Download</a>
+    </div>
+</div>
+
+<section class="content-panel p-0 overflow-hidden">
+    <iframe src="@Url.Action("InvoicePdfPreview", "Billing", new { id = Model.Id })"
+            title="Invoice preview"
+            style="border:0; display:block; min-height:78vh; width:100%;"></iframe>
+</section>

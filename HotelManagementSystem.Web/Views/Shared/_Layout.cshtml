@@ -1,0 +1,225 @@
+@using HotelManagementSystem.Infrastructure.Data
+@using Microsoft.EntityFrameworkCore
+@inject HotelDbContext MenuDbContext
+@{
+    var userIdClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    var currentUserId = int.TryParse(userIdClaim, out var parsedUserId) ? parsedUserId : 0;
+    var menuSettings = await MenuDbContext.UserMenuPermissions
+        .AsNoTracking()
+        .Where(setting => setting.UserId == currentUserId)
+        .ToDictionaryAsync(setting => setting.MenuKey, setting => setting.IsVisible);
+
+    string[] adminOnlyMenus = ["Menu:RoomTypeMaster", "Menu:BedTypeMaster", "Menu:NationalityMaster", "Menu:IdTypeMaster", "Menu:GstMaster", "Menu:RoleMaster", "Menu:Users", "Menu:AuditLogs", "Menu:ExceptionLogs", "Menu:Database", "Menu:EmailSettings"];
+    bool ShowMenu(string key)
+    {
+        if (User.IsInRole("Admin"))
+        {
+            return true;
+        }
+
+        if (adminOnlyMenus.Contains(key))
+        {
+            return false;
+        }
+
+        return !menuSettings.TryGetValue(key, out var visible) || visible;
+    }
+
+    bool HasAny(params string[] keys) => keys.Any(ShowMenu);
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>@ViewData["Title"] - Hotel Management System</title>
+    <script type="importmap"></script>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css"/>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true"/>
+    <link rel="stylesheet" href="~/HotelManagementSystem.Web.styles.css" asp-append-version="true"/>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="d-none">
+    <symbol id="icon-dashboard" viewBox="0 0 24 24"><path d="M4 13h7V4H4v9Zm0 7h7v-5H4v5Zm9 0h7v-9h-7v9Zm0-16v5h7V4h-7Z"/></symbol>
+    <symbol id="icon-bed" viewBox="0 0 24 24"><path d="M4 11V5h2v6h6V7h5a4 4 0 0 1 4 4v8h-2v-3H5v3H3v-8h1Zm1 3h14v-3a2 2 0 0 0-2-2h-3v4H5v1Z"/></symbol>
+    <symbol id="icon-user" viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0-4-4 4 4 0 0 0 4 4Zm0 2c-4.4 0-8 2.2-8 5v1h16v-1c0-2.8-3.6-5-8-5Z"/></symbol>
+    <symbol id="icon-calendar" viewBox="0 0 24 24"><path d="M7 2h2v2h6V2h2v2h3v18H4V4h3V2Zm13 8H6v10h14V10ZM6 8h14V6H6v2Z"/></symbol>
+    <symbol id="icon-login" viewBox="0 0 24 24"><path d="M10 17v-3H3v-4h7V7l5 5-5 5Zm2 3h7V4h-7V2h9v20h-9v-2Z"/></symbol>
+    <symbol id="icon-money" viewBox="0 0 24 24"><path d="M3 6h18v12H3V6Zm2 2v8h14V8H5Zm7 7a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/></symbol>
+    <symbol id="icon-report" viewBox="0 0 24 24"><path d="M5 3h14v18H5V3Zm2 2v14h10V5H7Zm2 3h6v2H9V8Zm0 4h6v2H9v-2Zm0 4h4v2H9v-2Z"/></symbol>
+    <symbol id="icon-settings" viewBox="0 0 24 24"><path d="M19.4 13.5a7.6 7.6 0 0 0 .1-1.5 7.6 7.6 0 0 0-.1-1.5l2-1.5-2-3.5-2.4 1a8 8 0 0 0-2.6-1.5L14 2h-4l-.4 2.5A8 8 0 0 0 7 6L4.6 5l-2 3.5 2 1.5a7.6 7.6 0 0 0-.1 1.5 7.6 7.6 0 0 0 .1 1.5l-2 1.5 2 3.5 2.4-1a8 8 0 0 0 2.6 1.5L10 22h4l.4-2.5A8 8 0 0 0 17 18l2.4 1 2-3.5-2-1.5ZM12 15a3 3 0 1 1 0-6 3 3 0 0 1 0 6Z"/></symbol>
+    <symbol id="icon-clock" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm1 11h5v-2h-4V6h-2v7Z"/></symbol>
+    <symbol id="icon-shield" viewBox="0 0 24 24"><path d="M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5l-8-3Zm-1 14-4-4 1.4-1.4L11 13.2l5.6-5.6L18 9l-7 7Z"/></symbol>
+    <symbol id="icon-inventory" viewBox="0 0 24 24"><path d="M4 4h16v5H4V4Zm2 2v1h12V6H6Zm-2 5h16v9H4v-9Zm2 2v5h12v-5H6Zm3 1h6v2H9v-2Z"/></symbol>
+    <symbol id="icon-layout" viewBox="0 0 24 24"><path d="M3 4h18v16H3V4Zm2 2v3h14V6H5Zm0 5v7h5v-7H5Zm7 0v7h7v-7h-7Z"/></symbol>
+</svg>
+<div class="app-shell" data-layout-shell>
+    <aside class="sidebar">
+        <a class="brand" asp-controller="Dashboard" asp-action="Index">
+            <svg class="nav-icon"><use href="#icon-bed"/></svg>
+            Paradise Regency
+        </a>
+        <nav class="sidebar-nav sidebar-nav-pending">
+            <a class="nav-link-item" asp-controller="Dashboard" asp-action="Index"><svg class="nav-icon"><use href="#icon-dashboard"/></svg>Dashboard</a>
+
+            @if (HasAny("Menu:RoomTypeMaster", "Menu:BedTypeMaster", "Menu:NationalityMaster", "Menu:IdTypeMaster", "Menu:GstMaster", "Menu:RoleMaster"))
+            {
+                <button class="nav-group-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#masterMenu" aria-expanded="false">
+                    <span><svg class="nav-icon"><use href="#icon-settings"/></svg>Master</span>
+                    <span class="nav-caret">▾</span>
+                </button>
+                <div class="collapse nav-submenu" id="masterMenu">
+                    @if (ShowMenu("Menu:RoomTypeMaster")) { <a class="nav-link-item" asp-controller="Masters" asp-action="RoomTypes"><svg class="nav-icon"><use href="#icon-bed"/></svg>Room Type Master</a> }
+                    @if (ShowMenu("Menu:BedTypeMaster")) { <a class="nav-link-item" asp-controller="Masters" asp-action="BedTypes"><svg class="nav-icon"><use href="#icon-bed"/></svg>BedType Master</a> }
+                    @if (ShowMenu("Menu:NationalityMaster")) { <a class="nav-link-item" asp-controller="Masters" asp-action="Nationalities"><svg class="nav-icon"><use href="#icon-user"/></svg>Nationality Master</a> }
+                    @if (ShowMenu("Menu:IdTypeMaster")) { <a class="nav-link-item" asp-controller="Masters" asp-action="IdProofTypes"><svg class="nav-icon"><use href="#icon-shield"/></svg>ID Type Master</a> }
+                    @if (ShowMenu("Menu:GstMaster")) { <a class="nav-link-item" asp-controller="Masters" asp-action="GstTaxes"><svg class="nav-icon"><use href="#icon-money"/></svg>GST Master</a> }
+                    @if (ShowMenu("Menu:RoleMaster")) { <a class="nav-link-item" asp-controller="Roles" asp-action="Index"><svg class="nav-icon"><use href="#icon-shield"/></svg>Role Master</a> }
+                </div>
+            }
+
+            @if (HasAny("Menu:Rooms", "Menu:Customers"))
+            {
+                <button class="nav-group-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#managementMenu" aria-expanded="false">
+                    <span><svg class="nav-icon"><use href="#icon-bed"/></svg>Management</span>
+                    <span class="nav-caret">▾</span>
+                </button>
+                <div class="collapse nav-submenu" id="managementMenu">
+                    @if (ShowMenu("Menu:Rooms")) { <a class="nav-link-item" asp-controller="Rooms" asp-action="Index"><svg class="nav-icon"><use href="#icon-bed"/></svg>Rooms</a> }
+                    @if (ShowMenu("Menu:Customers")) { <a class="nav-link-item" asp-controller="Customers" asp-action="Index"><svg class="nav-icon"><use href="#icon-user"/></svg>Customers</a> }
+                </div>
+            }
+
+            @if (HasAny("Menu:Bookings", "Menu:CheckIn", "Menu:CheckOut"))
+            {
+                <button class="nav-group-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#operationsMenu" aria-expanded="false">
+                    <span><svg class="nav-icon"><use href="#icon-calendar"/></svg>Operations</span>
+                    <span class="nav-caret">▾</span>
+                </button>
+                <div class="collapse nav-submenu" id="operationsMenu">
+                    @if (ShowMenu("Menu:Bookings")) { <a class="nav-link-item" asp-controller="Bookings" asp-action="Index"><svg class="nav-icon"><use href="#icon-calendar"/></svg>Bookings</a> }
+                    @if (ShowMenu("Menu:CheckIn")) { <a class="nav-link-item" asp-controller="Stay" asp-action="CheckIns"><svg class="nav-icon"><use href="#icon-login"/></svg>Check-In</a> }
+                    @if (ShowMenu("Menu:CheckOut")) { <a class="nav-link-item" asp-controller="Billing" asp-action="Invoices"><svg class="nav-icon"><use href="#icon-login"/></svg>Check-Out</a> }
+                </div>
+            }
+
+            @if (HasAny("Menu:RoomsReport", "Menu:CustomersReport", "Menu:BookingReport", "Menu:CheckInReport", "Menu:CheckOutReport"))
+            {
+                <button class="nav-group-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#financeMenu" aria-expanded="false">
+                    <span><svg class="nav-icon"><use href="#icon-report"/></svg>Reports</span>
+                    <span class="nav-caret">▾</span>
+                </button>
+                <div class="collapse nav-submenu" id="financeMenu">
+                    @if (ShowMenu("Menu:RoomsReport")) { <a class="nav-link-item" asp-controller="Reports" asp-action="RoomsReport"><svg class="nav-icon"><use href="#icon-report"/></svg>Rooms Reports</a> }
+                    @if (ShowMenu("Menu:CustomersReport")) { <a class="nav-link-item" asp-controller="Reports" asp-action="CustomersReport"><svg class="nav-icon"><use href="#icon-report"/></svg>Customers Report</a> }
+                    @if (ShowMenu("Menu:BookingReport")) { <a class="nav-link-item" asp-controller="Reports" asp-action="BookingReport"><svg class="nav-icon"><use href="#icon-report"/></svg>Booking Report</a> }
+                    @if (ShowMenu("Menu:CheckInReport")) { <a class="nav-link-item" asp-controller="Reports" asp-action="CheckInReport"><svg class="nav-icon"><use href="#icon-report"/></svg>Checkin Report</a> }
+                    @if (ShowMenu("Menu:CheckOutReport")) { <a class="nav-link-item" asp-controller="Reports" asp-action="CheckOutReport"><svg class="nav-icon"><use href="#icon-report"/></svg>CheckOut Report</a> }
+                </div>
+            }
+
+            @if (HasAny("Menu:InventoryDashboard", "Menu:InventoryItems", "Menu:InventoryStock", "Menu:InventoryInward", "Menu:InventoryOutward", "Menu:InventorySuppliers", "Menu:InventoryPurchaseOrders", "Menu:InventoryLowStock", "Menu:InventoryReports"))
+            {
+                <button class="nav-group-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#inventoryMenu" aria-expanded="false">
+                    <span><svg class="nav-icon"><use href="#icon-inventory"/></svg>Inventory</span>
+                    <span class="nav-caret">▾</span>
+                </button>
+                <div class="collapse nav-submenu" id="inventoryMenu">
+                    @if (ShowMenu("Menu:InventoryDashboard")) { <a class="nav-link-item" asp-controller="Inventory" asp-action="Dashboard"><svg class="nav-icon"><use href="#icon-dashboard"/></svg>Overview</a> }
+                    @if (ShowMenu("Menu:InventoryItems")) { <a class="nav-link-item" asp-controller="Inventory" asp-action="Items"><svg class="nav-icon"><use href="#icon-inventory"/></svg>Items</a> }
+                    @if (ShowMenu("Menu:InventoryStock")) { <a class="nav-link-item" asp-controller="Inventory" asp-action="Stock"><svg class="nav-icon"><use href="#icon-inventory"/></svg>Stock</a> }
+                    @if (ShowMenu("Menu:InventoryInward")) { <a class="nav-link-item" asp-controller="Inventory" asp-action="Inward"><svg class="nav-icon"><use href="#icon-login"/></svg>Stock In</a> }
+                    @if (ShowMenu("Menu:InventoryOutward")) { <a class="nav-link-item" asp-controller="Inventory" asp-action="Outward"><svg class="nav-icon"><use href="#icon-login"/></svg>Stock Out</a> }
+                    @if (ShowMenu("Menu:InventorySuppliers")) { <a class="nav-link-item" asp-controller="Inventory" asp-action="Suppliers"><svg class="nav-icon"><use href="#icon-user"/></svg>Suppliers</a> }
+                    @if (ShowMenu("Menu:InventoryPurchaseOrders")) { <a class="nav-link-item" asp-controller="Inventory" asp-action="PurchaseOrders"><svg class="nav-icon"><use href="#icon-calendar"/></svg>Purchase Orders</a> }
+                    @if (ShowMenu("Menu:InventoryLowStock")) { <a class="nav-link-item" asp-controller="Inventory" asp-action="LowStock"><svg class="nav-icon"><use href="#icon-shield"/></svg>Low Stock Alerts</a> }
+                    @if (ShowMenu("Menu:InventoryReports")) { <a class="nav-link-item" asp-controller="Inventory" asp-action="Reports"><svg class="nav-icon"><use href="#icon-report"/></svg>Inventory Reports</a> }
+                </div>
+            }
+
+            @if (HasAny("Menu:Users", "Menu:AuditLogs", "Menu:ExceptionLogs", "Menu:Database", "Menu:EmailSettings") || User.IsInRole("Admin"))
+            {
+                <button class="nav-group-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#adminMenu" aria-expanded="false">
+                    <span><svg class="nav-icon"><use href="#icon-settings"/></svg>Administration</span>
+                    <span class="nav-caret">▾</span>
+                </button>
+                <div class="collapse nav-submenu" id="adminMenu">
+                    @if (ShowMenu("Menu:Users")) { <a class="nav-link-item" asp-controller="Users" asp-action="Index"><svg class="nav-icon"><use href="#icon-user"/></svg>Users</a> }
+                    @if (ShowMenu("Menu:AuditLogs")) { <a class="nav-link-item" asp-controller="Admin" asp-action="AuditLogs"><svg class="nav-icon"><use href="#icon-shield"/></svg>Audit Logs</a> }
+                    @if (ShowMenu("Menu:ExceptionLogs")) { <a class="nav-link-item" asp-controller="Admin" asp-action="ExceptionLogs"><svg class="nav-icon"><use href="#icon-shield"/></svg>Exception Logs</a> }
+                    @if (ShowMenu("Menu:Database")) { <a class="nav-link-item" asp-controller="Admin" asp-action="Database"><svg class="nav-icon"><use href="#icon-settings"/></svg>Database</a> }
+                    @if (ShowMenu("Menu:EmailSettings")) { <a class="nav-link-item" asp-controller="Admin" asp-action="EmailSettings"><svg class="nav-icon"><use href="#icon-settings"/></svg>Email Settings</a> }
+                    @if (User.IsInRole("Admin")) { <a class="nav-link-item" asp-controller="MenuSettings" asp-action="Index"><svg class="nav-icon"><use href="#icon-shield"/></svg>Menu Settings</a> }
+                    <button class="nav-layout-toggle" type="button" data-layout-toggle aria-pressed="false" title="Switch navigation layout" aria-label="Switch navigation layout">
+                        <span class="layout-toggle-text">Top Menu</span>
+                        <span class="layout-switch-track" aria-hidden="true">
+                            <span class="layout-switch-knob"></span>
+                        </span>
+                    </button>
+                </div>
+            }
+        </nav>
+        <div class="sidebar-footer">
+            @if (User.Identity?.IsAuthenticated == true)
+            {
+                <div class="sidebar-account">
+                    <a class="btn btn-warning btn-sm icon-round-btn logout-btn" asp-controller="Account" asp-action="Logout" title="Logout" aria-label="Logout">
+                        <img class="logout-icon" src="~/images/logout-power.png" alt="" />
+                    </a>
+                    <span class="account-name">@(User.FindFirst(System.Security.Claims.ClaimTypes.GivenName)?.Value ?? User.Identity.Name)</span>
+                </div>
+            }
+        </div>
+    </aside>
+
+    <div class="main-area">
+        <header class="topbar">
+            <div>
+                <strong>@ViewData["Title"]</strong>
+                @if (User.Identity?.IsAuthenticated != true)
+                {
+                    <span>Local IIS internal application</span>
+                }
+            </div>
+            @if (User.Identity?.IsAuthenticated == true)
+            {
+                <div class="topbar-account">
+                    <a class="btn btn-warning btn-sm icon-round-btn logout-btn" asp-controller="Account" asp-action="Logout" title="Logout" aria-label="Logout">
+                        <img class="logout-icon" src="~/images/logout-power.png" alt="" />
+                    </a>
+                    <span class="account-name">@(User.FindFirst(System.Security.Claims.ClaimTypes.GivenName)?.Value ?? User.Identity.Name)</span>
+                </div>
+            }
+        </header>
+
+        <main class="content" role="main">
+            @RenderBody()
+        </main>
+    </div>
+</div>
+<div class="toast-container position-fixed top-0 end-0 p-3">
+    @if (TempData["Success"] is string success)
+    {
+        <div class="toast app-toast text-bg-success" role="alert" data-bs-delay="3500">
+            <div class="toast-body">@success</div>
+        </div>
+    }
+    @if (TempData["Error"] is string error)
+    {
+        <div class="toast app-toast text-bg-danger" role="alert" data-bs-delay="5000">
+            <div class="toast-body">@error</div>
+        </div>
+    }
+    @if (TempData["Message"] is string message)
+    {
+        <div class="toast app-toast text-bg-primary" role="alert" data-bs-delay="3500">
+            <div class="toast-body">@message</div>
+        </div>
+    }
+</div>
+<script src="~/lib/jquery/dist/jquery.min.js"></script>
+<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+<script src="~/js/site.js" asp-append-version="true"></script>
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>
